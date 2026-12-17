@@ -25,8 +25,8 @@ func (m *TaskRepo) GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, err
 	return args.Get(0).(*domain.Task), args.Error(1)
 }
 
-func (m *TaskRepo) List(ctx context.Context, limit, offset int) ([]*domain.Task, error) {
-	args := m.Called(ctx, limit, offset)
+func (m *TaskRepo) List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
+	args := m.Called(ctx, viewerID, limit, offset)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

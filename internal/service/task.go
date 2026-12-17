@@ -58,8 +58,8 @@ func (s *taskService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, 
 	return task, nil
 }
 
-func (s *taskService) List(ctx context.Context, limit, offset int) ([]*domain.Task, error) {
-	tasks, err := s.taskRepo.List(ctx, limit, offset)
+func (s *taskService) List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
+	tasks, err := s.taskRepo.List(ctx, viewerID, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("taskService.List: %w", err)
 	}
@@ -93,7 +93,7 @@ func (s *taskService) Cancel(ctx context.Context, customerID, taskID uuid.UUID) 
 		return domain.ErrForbidden
 	}
 
-	if task.Status == domain.TaskStatusCompleted {
+	if task.Status == domain.TaskStatusCompleted || task.Status == domain.TaskStatusPaid || task.Status == domain.TaskStatusAwaitingConfirmation || task.Status == domain.TaskStatusInProgress {
 		return domain.ErrTaskAlreadyCompleted
 	}
 
@@ -119,7 +119,7 @@ func (s *taskService) MarkCompleted(ctx context.Context, executorID, taskID uuid
 		return domain.ErrForbidden
 	}
 
-	return s.taskRepo.UpdateStatus(ctx, taskID, domain.TaskStatusCompleted)
+	return s.taskRepo.UpdateStatus(ctx, taskID, domain.TaskStatusAwaitingConfirmation)
 }
 
 func (s *taskService) Confirm(ctx context.Context, customerID, taskID uuid.UUID) error {
@@ -132,7 +132,7 @@ func (s *taskService) Confirm(ctx context.Context, customerID, taskID uuid.UUID)
 		return domain.ErrForbidden
 	}
 
-	if task.Status != domain.TaskStatusCompleted {
+	if task.Status != domain.TaskStatusAwaitingConfirmation {
 		return domain.ErrTaskInvalidStatus
 	}
 

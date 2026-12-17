@@ -57,14 +57,23 @@ func (h *Handler) getTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	if task.Status == domain.TaskStatusDraft && task.CustomerID.String() != middleware.GetUserID(r.Context()) {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 
 	writeJSON(w, http.StatusOK, task)
 }
 
 func (h *Handler) listTasks(w http.ResponseWriter, r *http.Request) {
 	limit, offset := getPagination(r)
+	viewerID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 
-	tasks, err := h.task.List(r.Context(), limit, offset)
+	tasks, err := h.task.List(r.Context(), viewerID, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return

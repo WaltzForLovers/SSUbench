@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"time"
 
+	"errors"
 	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/repo"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -34,26 +36,28 @@ func NewTxTaskService(
 }
 
 func (s *txTaskService) Confirm(ctx context.Context, customerID, taskID uuid.UUID) error {
-	task, err := s.taskRepo.GetByID(ctx, taskID)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("txTaskService.Confirm: %w", err)
+		return fmt.Errorf("txTaskService.Confirm begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var task domain.Task
+	err = tx.QueryRow(ctx, `SELECT id, customer_id, executor_id, reward, status FROM tasks WHERE id = $1 FOR UPDATE`, taskID).
+		Scan(&task.ID, &task.CustomerID, &task.ExecutorID, &task.Reward, &task.Status)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrTaskNotFound
+		}
+		return fmt.Errorf("txTaskService.Confirm load task: %w", err)
 	}
 
 	if task.CustomerID != customerID {
 		return domain.ErrForbidden
 	}
 
-	if task.Status != domain.TaskStatusCompleted {
+	if task.Status != domain.TaskStatusAwaitingConfirmation {
 		return domain.ErrTaskInvalidStatus
-	}
-
-	customer, err := s.userRepo.GetByID(ctx, customerID)
-	if err != nil {
-		return fmt.Errorf("txTaskService.Confirm get customer: %w", err)
-	}
-
-	if customer.Balance < task.Reward {
-		return domain.ErrInsufficientBalance
 	}
 
 	if task.ExecutorID == nil {
@@ -62,20 +66,16 @@ func (s *txTaskService) Confirm(ctx context.Context, customerID, taskID uuid.UUI
 
 	executorID := *task.ExecutorID
 
-	// Атомарная транзакция
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("txTaskService.Confirm begin tx: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
 	// 1. Списываем у заказчика
-	_, err = tx.Exec(ctx,
+	result, err := tx.Exec(ctx,
 		`UPDATE users SET balance = balance - $1, updated_at = NOW() WHERE id = $2 AND balance >= $1`,
 		task.Reward, customerID,
 	)
 	if err != nil {
 		return fmt.Errorf("txTaskService.Confirm debit: %w", err)
+	}
+	if result.RowsAffected() != 1 {
+		return domain.ErrInsufficientBalance
 	}
 
 	// 2. Начисляем исполнителю
@@ -100,7 +100,7 @@ func (s *txTaskService) Confirm(ctx context.Context, customerID, taskID uuid.UUI
 	// 4. Обновляем статус задачи
 	_, err = tx.Exec(ctx,
 		`UPDATE tasks SET status = $1, updated_at = NOW() WHERE id = $2`,
-		domain.TaskStatusCompleted, taskID,
+		domain.TaskStatusPaid, taskID,
 	)
 	if err != nil {
 		return fmt.Errorf("txTaskService.Confirm update task: %w", err)

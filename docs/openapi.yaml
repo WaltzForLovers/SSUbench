@@ -132,7 +132,7 @@ components:
           example: 500
         status:
           type: string
-          enum: [draft, published, in_progress, completed, cancelled]
+          enum: [draft, published, in_progress, awaiting_confirmation, paid, cancelled]
         created_at:
           type: string
           format: date-time

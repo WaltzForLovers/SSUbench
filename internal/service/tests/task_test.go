@@ -121,7 +121,7 @@ func TestTaskService_Confirm_InsufficientBalance(t *testing.T) {
 	task := &domain.Task{
 		ID:         taskID,
 		CustomerID: customerID,
-		Status:     domain.TaskStatusCompleted,
+		Status:     domain.TaskStatusAwaitingConfirmation,
 		Reward:     1000,
 		ExecutorID: &executorID,
 	}

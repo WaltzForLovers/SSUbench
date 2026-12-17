@@ -1,6 +1,6 @@
 # SSUbench
 
-![Go](https://img.shields.io/badge/Go-1.23+-00ADD8?style=flat&logo=go)
+![Go](https://img.shields.io/badge/Go-1.25.4-00ADD8?style=flat&logo=go)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat&logo=postgresql)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat)
 
@@ -26,7 +26,7 @@ A REST API platform where customers post tasks, executors respond to them, and c
 
 ## Tech Stack
 
-- **Go 1.23** — primary language
+- **Go 1.25.4** — primary language
 - **PostgreSQL 16** — database
 - **chi** — HTTP router
 - **pgx/v5** — PostgreSQL driver
@@ -176,9 +176,9 @@ make migrate-down # rollback migrations
 
 ## Task Statuses
 ```
-draft → published → in_progress → completed
-  ↓          ↓            ↓
-cancelled  cancelled  (cannot cancel)
+draft → published → in_progress → awaiting_confirmation → paid
+  ↓          ↓
+cancelled  cancelled
 ```
 
 | Status | Description |
@@ -186,7 +186,8 @@ cancelled  cancelled  (cannot cancel)
 | `draft` | Created but not published |
 | `published` | Published, accepting bids |
 | `in_progress` | Executor selected, work in progress |
-| `completed` | Executor marked as done, awaiting confirmation |
+| `awaiting_confirmation` | Executor marked as done, awaiting confirmation |
+| `paid` | Customer confirmed completion and points were transferred |
 | `cancelled` | Cancelled by customer |
 
 ---
@@ -277,6 +278,12 @@ curl -X PATCH http://localhost:8080/users/<USER_ID>/block \
 ## Tests
 ```bash
 make test
+```
+
+Integration tests run when `SSUBENCH_TEST_DSN` points to a migrated PostgreSQL database. They create test records and should use a dedicated database:
+
+```bash
+SSUBENCH_TEST_DSN='postgres://postgres:postgres@localhost:5432/ssubench_test?sslmode=disable' go test ./...
 ```
 
 The following business rules are covered:

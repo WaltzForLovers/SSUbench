@@ -55,11 +55,11 @@ func (r *taskRepo) GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, err
 	return &task, nil
 }
 
-func (r *taskRepo) List(ctx context.Context, limit, offset int) ([]*domain.Task, error) {
-	query := `SELECT * FROM tasks ORDER BY created_at DESC LIMIT $1 OFFSET $2`
+func (r *taskRepo) List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
+	query := `SELECT * FROM tasks WHERE status <> 'draft' OR customer_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`
 
 	var tasks []*domain.Task
-	if err := pgxscan.Select(ctx, r.db, &tasks, query, limit, offset); err != nil {
+	if err := pgxscan.Select(ctx, r.db, &tasks, query, viewerID, limit, offset); err != nil {
 		return nil, fmt.Errorf("taskRepo.List: %w", err)
 	}
 	return tasks, nil

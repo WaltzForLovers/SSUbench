@@ -15,10 +15,10 @@ lint:
 
 # ── Docker ───────────────────────────────────────────
 docker-up:
-	docker-compose up -d
+	docker compose up -d postgres
 
 docker-down:
-	docker-compose down
+	docker compose down
 
 # ── Migrations ───────────────────────────────────────
 migrate-up:

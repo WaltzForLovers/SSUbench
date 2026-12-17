@@ -104,5 +104,3 @@ func (s *authService) Token(_ context.Context, userID uuid.UUID, role domain.Rol
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(s.jwtSecret))
 }
-
-

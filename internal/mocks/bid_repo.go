@@ -33,8 +33,8 @@ func (m *BidRepo) GetByTaskAndExecutor(ctx context.Context, taskID, executorID u
 	return args.Get(0).(*domain.Bid), args.Error(1)
 }
 
-func (m *BidRepo) ListByTask(ctx context.Context, taskID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
-	args := m.Called(ctx, taskID, limit, offset)
+func (m *BidRepo) ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
+	args := m.Called(ctx, taskID, viewerID, limit, offset)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}

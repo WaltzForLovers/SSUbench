@@ -43,11 +43,11 @@ func main() {
 	authSvc := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.TTL, cfg.App.InitialBalance)
 	userSvc := service.NewUserService(userRepo)
 	taskSvc := service.NewTxTaskService(db, taskRepo, userRepo, bidRepo, paymentRepo)
-	bidSvc := service.NewBidService(bidRepo, taskRepo)
+	bidSvc := service.NewTxBidService(db, bidRepo, taskRepo)
 	paymentSvc := service.NewPaymentService(paymentRepo)
 
 	// Handler
-	h := handler.New(authSvc, userSvc, taskSvc, bidSvc, paymentSvc, log, cfg.JWT.Secret)
+	h := handler.New(authSvc, userSvc, taskSvc, bidSvc, paymentSvc, log, cfg.JWT.Secret, userRepo)
 	router := h.InitRoutes()
 
 	// Server

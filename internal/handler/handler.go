@@ -8,6 +8,7 @@ import (
 
 	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/middleware"
+	"github.com/FelixWinchester/ssubench/internal/repo"
 	"github.com/FelixWinchester/ssubench/internal/service"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -23,6 +24,7 @@ type Handler struct {
 	validate *validator.Validate
 	log      *slog.Logger
 	secret   string
+	users    repo.UserRepo
 }
 
 func New(
@@ -33,6 +35,7 @@ func New(
 	payment service.PaymentService,
 	log *slog.Logger,
 	secret string,
+	users repo.UserRepo,
 ) *Handler {
 	return &Handler{
 		auth:     auth,
@@ -43,6 +46,7 @@ func New(
 		validate: validator.New(),
 		log:      log,
 		secret:   secret,
+		users:    users,
 	}
 }
 
@@ -61,7 +65,7 @@ func (h *Handler) InitRoutes() http.Handler {
 
 	// Защищённые роуты
 	r.Group(func(r chi.Router) {
-		r.Use(middleware.Auth(h.secret))
+		r.Use(middleware.Auth(h.secret, h.users))
 
 		// Users
 		r.Get("/users/me", h.getMe)

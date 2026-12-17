@@ -6,7 +6,9 @@ import (
 	"strings"
 
 	"github.com/FelixWinchester/ssubench/internal/domain"
+	"github.com/FelixWinchester/ssubench/internal/repo"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 )
 
 type authContextKey string
@@ -22,7 +24,7 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-func Auth(jwtSecret string) func(http.Handler) http.Handler {
+func Auth(jwtSecret string, users repo.UserRepo) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
@@ -50,9 +52,19 @@ func Auth(jwtSecret string) func(http.Handler) http.Handler {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
+			userID, err := uuid.Parse(claims.UserID)
+			if err != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			user, err := users.GetByID(r.Context(), userID)
+			if err != nil || user.IsBlocked {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
 
-			ctx := context.WithValue(r.Context(), UserIDKey, claims.UserID)
-			ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
+			ctx := context.WithValue(r.Context(), UserIDKey, user.ID.String())
+			ctx = context.WithValue(ctx, UserRoleKey, string(user.Role))
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

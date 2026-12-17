@@ -19,7 +19,7 @@ type UserRepo interface {
 type TaskRepo interface {
 	Create(ctx context.Context, task *domain.Task) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
-	List(ctx context.Context, limit, offset int) ([]*domain.Task, error)
+	List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status domain.TaskStatus) error
 	AssignExecutor(ctx context.Context, taskID, executorID uuid.UUID) error
 }
@@ -28,7 +28,7 @@ type BidRepo interface {
 	Create(ctx context.Context, bid *domain.Bid) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Bid, error)
 	GetByTaskAndExecutor(ctx context.Context, taskID, executorID uuid.UUID) (*domain.Bid, error)
-	ListByTask(ctx context.Context, taskID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
+	ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
 	HasAcceptedBid(ctx context.Context, taskID uuid.UUID) (bool, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status domain.BidStatus) error
 	RejectOtherBids(ctx context.Context, taskID, acceptedBidID uuid.UUID) error

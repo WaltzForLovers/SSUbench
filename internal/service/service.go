@@ -23,7 +23,7 @@ type UserService interface {
 type TaskService interface {
 	Create(ctx context.Context, input CreateTaskInput) (*domain.Task, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
-	List(ctx context.Context, limit, offset int) ([]*domain.Task, error)
+	List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
 	Publish(ctx context.Context, customerID, taskID uuid.UUID) error
 	Cancel(ctx context.Context, customerID, taskID uuid.UUID) error
 	MarkCompleted(ctx context.Context, executorID, taskID uuid.UUID) error
@@ -32,7 +32,7 @@ type TaskService interface {
 
 type BidService interface {
 	Create(ctx context.Context, input CreateBidInput) (*domain.Bid, error)
-	ListByTask(ctx context.Context, taskID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
+	ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
 	Accept(ctx context.Context, customerID, taskID, bidID uuid.UUID) error
 }
 

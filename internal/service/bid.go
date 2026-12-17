@@ -56,8 +56,8 @@ func (s *bidService) Create(ctx context.Context, input CreateBidInput) (*domain.
 	return bid, nil
 }
 
-func (s *bidService) ListByTask(ctx context.Context, taskID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
-	bids, err := s.bidRepo.ListByTask(ctx, taskID, limit, offset)
+func (s *bidService) ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
+	bids, err := s.bidRepo.ListByTask(ctx, taskID, viewerID, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("bidService.ListByTask: %w", err)
 	}

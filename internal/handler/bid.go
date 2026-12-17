@@ -65,8 +65,13 @@ func (h *Handler) listBids(w http.ResponseWriter, r *http.Request) {
 	}
 
 	limit, offset := getPagination(r)
+	viewerID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 
-	bids, err := h.bid.ListByTask(r.Context(), taskID, limit, offset)
+	bids, err := h.bid.ListByTask(r.Context(), taskID, viewerID, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
