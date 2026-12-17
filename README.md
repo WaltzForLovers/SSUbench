@@ -286,6 +286,8 @@ Integration tests run when `SSUBENCH_TEST_DSN` points to a migrated PostgreSQL d
 SSUBENCH_TEST_DSN='postgres://postgres:postgres@localhost:5432/ssubench_test?sslmode=disable' go test ./...
 ```
 
+The HTTP integration tests exercise registration, task creation, bidding, assignment, completion, payment, access checks, and blocked accounts.
+
 The following business rules are covered:
 
 - Registration with duplicate email

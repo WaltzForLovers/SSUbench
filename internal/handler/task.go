@@ -78,6 +78,9 @@ func (h *Handler) listTasks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	if tasks == nil {
+		tasks = []*domain.Task{}
+	}
 
 	writeJSON(w, http.StatusOK, tasks)
 }

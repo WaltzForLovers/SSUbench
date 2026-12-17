@@ -1,0 +1,155 @@
+package handler_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/FelixWinchester/ssubench/internal/domain"
+	"github.com/FelixWinchester/ssubench/internal/handler"
+	"github.com/FelixWinchester/ssubench/internal/repo"
+	"github.com/FelixWinchester/ssubench/internal/service"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/stretchr/testify/require"
+)
+
+type testApp struct {
+	router http.Handler
+	db     *pgxpool.Pool
+	auth   service.AuthService
+}
+
+func newTestApp(t *testing.T) *testApp {
+	t.Helper()
+	dsn := os.Getenv("SSUBENCH_TEST_DSN")
+	if dsn == "" {
+		t.Skip("SSUBENCH_TEST_DSN is not set")
+	}
+	db, err := pgxpool.New(context.Background(), dsn)
+	require.NoError(t, err)
+	t.Cleanup(db.Close)
+	require.NoError(t, db.Ping(context.Background()))
+	users, tasks, bids, payments := repo.NewUserRepo(db), repo.NewTaskRepo(db), repo.NewBidRepo(db), repo.NewPaymentRepo(db)
+	auth := service.NewAuthService(users, "http-test-secret", time.Hour, 1000)
+	h := handler.New(auth, service.NewUserService(users), service.NewTxTaskService(db, tasks, users, bids, payments), service.NewTxBidService(db, bids, tasks), service.NewPaymentService(payments), slog.New(slog.NewTextHandler(io.Discard, nil)), "http-test-secret", users)
+	return &testApp{router: h.InitRoutes(), db: db, auth: auth}
+}
+
+func (a *testApp) request(t *testing.T, method, path, token string, body any, status int) map[string]any {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		require.NoError(t, err)
+		reader = bytes.NewReader(payload)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rr := httptest.NewRecorder()
+	a.router.ServeHTTP(rr, req)
+	require.Equal(t, status, rr.Code, "%s %s: %s", method, path, rr.Body.String())
+	require.Equal(t, "application/json", rr.Header().Get("Content-Type"))
+	var result map[string]any
+	require.NoError(t, json.Unmarshal(rr.Body.Bytes(), &result))
+	return result
+}
+
+func (a *testApp) register(t *testing.T, role domain.Role) (string, string) {
+	t.Helper()
+	email := uuid.NewString() + "@example.test"
+	result := a.request(t, http.MethodPost, "/auth/register", "", map[string]any{"email": email, "password": "password123", "role": role}, http.StatusCreated)
+	data := result["data"].(map[string]any)
+	return data["id"].(string), data["token"].(string)
+}
+
+func TestHTTP_FullTaskAndPaymentFlow(t *testing.T) {
+	a := newTestApp(t)
+	ownerID, ownerToken := a.register(t, domain.RoleCustomer)
+	executorID, executorToken := a.register(t, domain.RoleExecutor)
+	_, otherToken := a.register(t, domain.RoleCustomer)
+	_, otherExecutorToken := a.register(t, domain.RoleExecutor)
+
+	created := a.request(t, "POST", "/tasks", ownerToken, map[string]any{"title": "Build a page", "description": "Build a responsive page", "reward": 300}, 201)["data"].(map[string]any)
+	taskID := created["id"].(string)
+	require.Equal(t, "draft", created["status"])
+	require.Equal(t, ownerID, created["customer_id"])
+	require.NotContains(t, created, "CustomerID")
+
+	a.request(t, "GET", "/tasks/"+taskID, otherToken, nil, 403)
+	otherTasks := a.request(t, "GET", "/tasks", otherToken, nil, 200)["data"].([]any)
+	for _, item := range otherTasks {
+		require.NotEqual(t, taskID, item.(map[string]any)["id"])
+	}
+	a.request(t, "POST", "/tasks/"+taskID+"/bids", executorToken, map[string]any{"comment": "Ready"}, 409)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/publish", ownerToken, nil, 200)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/publish", otherToken, nil, 403)
+	bid := a.request(t, "POST", "/tasks/"+taskID+"/bids", executorToken, map[string]any{"comment": "Ready"}, 201)["data"].(map[string]any)
+	bidID := bid["id"].(string)
+	require.Equal(t, executorID, bid["executor_id"])
+	otherBids := a.request(t, "GET", "/tasks/"+taskID+"/bids", otherExecutorToken, nil, 200)["data"].([]any)
+	require.Empty(t, otherBids)
+	ownerBids := a.request(t, "GET", "/tasks/"+taskID+"/bids", ownerToken, nil, 200)["data"].([]any)
+	require.Len(t, ownerBids, 1)
+	a.request(t, "PATCH", fmt.Sprintf("/tasks/%s/bids/%s/accept", taskID, bidID), otherToken, nil, 403)
+	a.request(t, "PATCH", fmt.Sprintf("/tasks/%s/bids/%s/accept", taskID, bidID), ownerToken, nil, 200)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", otherExecutorToken, nil, 403)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", executorToken, nil, 200)
+	ready := a.request(t, "GET", "/tasks/"+taskID, ownerToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, "awaiting_confirmation", ready["status"])
+	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", otherToken, nil, 403)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", ownerToken, nil, 200)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", ownerToken, nil, 409)
+	paid := a.request(t, "GET", "/tasks/"+taskID, ownerToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, "paid", paid["status"])
+	owner := a.request(t, "GET", "/users/me", ownerToken, nil, 200)["data"].(map[string]any)
+	executor := a.request(t, "GET", "/users/me", executorToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, float64(700), owner["balance"])
+	require.Equal(t, float64(1300), executor["balance"])
+	payments := a.request(t, "GET", "/payments", ownerToken, nil, 200)["data"].([]any)
+	require.Len(t, payments, 1)
+	require.Equal(t, float64(300), payments[0].(map[string]any)["amount"])
+	otherPayments := a.request(t, "GET", "/payments", otherToken, nil, 200)["data"].([]any)
+	require.Empty(t, otherPayments)
+	var count int
+	require.NoError(t, a.db.QueryRow(context.Background(), `SELECT count(*) FROM payments WHERE task_id=$1`, taskID).Scan(&count))
+	require.Equal(t, 1, count)
+}
+
+func TestHTTP_BlockedUserAndRoleAccess(t *testing.T) {
+	a := newTestApp(t)
+	customerID, customerToken := a.register(t, domain.RoleCustomer)
+	_, executorToken := a.register(t, domain.RoleExecutor)
+	a.request(t, "POST", "/tasks", executorToken, map[string]any{"title": "A task", "description": "Long description", "reward": 100}, 403)
+	a.request(t, "GET", "/users", customerToken, nil, 403)
+	a.request(t, "GET", "/users/me", "", nil, 401)
+	a.request(t, "GET", "/users/me", "invalid", nil, 401)
+
+	adminID := uuid.New()
+	_, err := a.db.Exec(context.Background(), `INSERT INTO users (id,email,password_hash,role,balance) VALUES ($1,$2,'test','admin',0)`, adminID, adminID.String()+"@example.test")
+	require.NoError(t, err)
+	adminToken, err := a.auth.Token(context.Background(), adminID, domain.RoleAdmin)
+	require.NoError(t, err)
+	a.request(t, "PATCH", "/users/"+customerID+"/block", adminToken, nil, 200)
+	blocked := a.request(t, "GET", "/users/me", customerToken, nil, 401)
+	require.Equal(t, "unauthorized", blocked["error"])
+	a.request(t, "PATCH", "/users/"+customerID+"/unblock", adminToken, nil, 200)
+	a.request(t, "GET", "/users/me", customerToken, nil, 200)
+	users := a.request(t, "GET", "/users", adminToken, nil, 200)["data"].([]any)
+	for _, user := range users {
+		require.NotContains(t, user.(map[string]any), "password_hash")
+	}
+}

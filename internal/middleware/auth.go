@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 
@@ -29,13 +30,13 @@ func Auth(jwtSecret string, users repo.UserRepo) func(http.Handler) http.Handler
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 
 			parts := strings.SplitN(authHeader, " ", 2)
 			if len(parts) != 2 || parts[0] != "Bearer" {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 
@@ -49,17 +50,17 @@ func Auth(jwtSecret string, users repo.UserRepo) func(http.Handler) http.Handler
 				return []byte(jwtSecret), nil
 			})
 			if err != nil || !token.Valid {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 			userID, err := uuid.Parse(claims.UserID)
 			if err != nil {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 			user, err := users.GetByID(r.Context(), userID)
 			if err != nil || user.IsBlocked {
-				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				writeAuthError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 
@@ -75,7 +76,7 @@ func RequireRole(roles ...domain.Role) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			roleStr, ok := r.Context().Value(UserRoleKey).(string)
 			if !ok {
-				http.Error(w, "forbidden", http.StatusForbidden)
+				writeAuthError(w, http.StatusForbidden, "forbidden")
 				return
 			}
 
@@ -87,9 +88,15 @@ func RequireRole(roles ...domain.Role) func(http.Handler) http.Handler {
 				}
 			}
 
-			http.Error(w, "forbidden", http.StatusForbidden)
+			writeAuthError(w, http.StatusForbidden, "forbidden")
 		})
 	}
+}
+
+func writeAuthError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
 func GetUserID(ctx context.Context) string {

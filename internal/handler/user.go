@@ -46,6 +46,9 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	if users == nil {
+		users = []*domain.User{}
+	}
 
 	writeJSON(w, http.StatusOK, users)
 }

@@ -76,6 +76,9 @@ func (h *Handler) listBids(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
+	if bids == nil {
+		bids = []*domain.Bid{}
+	}
 
 	writeJSON(w, http.StatusOK, bids)
 }

@@ -18,6 +18,7 @@ components:
   schemas:
     Error:
       type: object
+      required: [error]
       properties:
         error:
           type: string
@@ -105,6 +106,9 @@ components:
         is_blocked:
           type: boolean
         created_at:
+          type: string
+          format: date-time
+        updated_at:
           type: string
           format: date-time
 
@@ -441,7 +445,8 @@ paths:
   /tasks:
     get:
       tags: [Tasks]
-      summary: List all tasks
+      summary: List visible tasks
+      description: Drafts are visible only to their customer. Other task states are visible to signed-in users.
       security:
         - BearerAuth: []
       parameters:
@@ -505,6 +510,7 @@ paths:
     get:
       tags: [Tasks]
       summary: Get task by ID
+      description: A draft is visible only to its customer.
       security:
         - BearerAuth: []
       parameters:
@@ -526,6 +532,12 @@ paths:
                     $ref: '#/components/schemas/Task'
         '404':
           description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Another customer's draft
           content:
             application/json:
               schema:
@@ -595,7 +607,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Task already completed or cancelled
+          description: Task is in progress, awaiting confirmation, paid, or cancelled
           content:
             application/json:
               schema:
@@ -681,6 +693,7 @@ paths:
     get:
       tags: [Bids]
       summary: List bids for a task
+      description: The customer sees all bids on their task. An executor sees only their own bids; others receive an empty array.
       security:
         - BearerAuth: []
       parameters:

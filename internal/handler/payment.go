@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/middleware"
 	"github.com/google/uuid"
 )
@@ -21,6 +22,9 @@ func (h *Handler) listPayments(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
+	}
+	if payments == nil {
+		payments = []*domain.Payment{}
 	}
 
 	writeJSON(w, http.StatusOK, payments)
