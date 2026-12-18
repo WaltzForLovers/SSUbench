@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -33,7 +31,7 @@ services:
       DB_PASSWORD: postgres
       DB_NAME: ssubench
       DB_SSL_MODE: disable
-      JWT_SECRET: ${JWT_SECRET:-your-secret-key-here}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_TTL: 24h
       LOG_LEVEL: debug
       INITIAL_BALANCE: "1000"
