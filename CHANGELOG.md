@@ -1,10 +1,10 @@
 # Changelog
 
-SSUbench follows [Semantic Versioning](https://semver.org/) from `1.0.0` onward. Versions below `1.0.0` may change the API. Preliminary releases use `alpha` for incomplete workflows and `beta` for feature-complete versions awaiting wider testing.
+SSUbench uses numeric version tags during development. Versions below `1.0.0` may change the API. Prerelease labels can be introduced when a release candidate is ready for broader testing.
 
-## [0.1.0-alpha.1] - 2026-12-18
+## [0.0.1] - 2026-12-18
 
-First tagged backend preview. No browser interface or hosted demo is included.
+First tagged development snapshot. No browser interface or hosted demo is included.
 
 ### Added
 
@@ -26,4 +26,4 @@ First tagged backend preview. No browser interface or hosted demo is included.
 - Virtual points are for demonstration and cannot be purchased or redeemed.
 - Admin accounts require manual provisioning; public registration supports customers and executors.
 
-[0.1.0-alpha.1]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.1.0-alpha.1
+[0.0.1]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1

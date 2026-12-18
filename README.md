@@ -6,13 +6,13 @@
 
 Customers publish tasks, executors apply, and points move after the customer accepts the work.
 
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha.1-orange)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.1.0-alpha.1)
+[![Version](https://img.shields.io/badge/version-0.0.1-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1)
 [![Test](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml/badge.svg)](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml)
 ![Go](https://img.shields.io/badge/Go-1.25.4-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Current stage:** backend alpha. There is no browser interface or hosted demo yet.
+**Current stage:** early backend development. There is no browser interface or hosted demo yet.
 
 </div>
 
@@ -25,16 +25,15 @@ Customers publish tasks, executors apply, and points move after the customer acc
 
 The API also provides profiles, payment history, and admin account blocking. Drafts are visible only to their owners. A task owner sees all bids on that task; an executor sees their own bids. Blocked accounts cannot continue using existing tokens.
 
-Points have no cash value. Real payments, refunds, disputes, messaging, and notifications are outside this alpha release.
+Points have no cash value. Real payments, refunds, disputes, messaging, and notifications are not implemented.
 
 ## Versions
 
 | Version | Stage | Scope |
 | --- | --- | --- |
-| [0.1.0-alpha.1](https://github.com/WaltzForLovers/_SSUbench/tree/v0.1.0-alpha.1) | Backend preview | Core task and payment flow, access rules, migrations, tests, and API documentation |
-| 0.1.0-beta.1 | Planned | Browser interface and complete local demo |
+| [0.0.1](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1) | Backend foundation | Core task and payment flow, access rules, migrations, tests, and API documentation |
 
-The first tagged build reports its version with `go run ./cmd/api --version`. Pre-`1.0` versions may change the API. Alpha means the end-to-end product is incomplete; beta means the intended workflow is present and undergoing broader testing. See the [changelog](CHANGELOG.md) for release details.
+The current build reports its version with `go run ./cmd/api --version`. Development versions use numeric tags such as `v0.0.1`, `v0.0.2`, and `v0.1.0`; APIs may change before `1.0.0`. See the [changelog](CHANGELOG.md) for release details.
 
 ## Architecture
 

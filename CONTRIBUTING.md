@@ -13,4 +13,4 @@ Add new database changes as numbered up and down migrations. Do not edit a migra
 
 ## Versioning
 
-Development milestones use `vMAJOR.MINOR.PATCH-alpha.N`, then `beta.N`, then a stable tag. See [CHANGELOG.md](CHANGELOG.md) for what each version contains. A release tag must point to a commit that passes CI and whose changelog, README version, and `--version` output agree.
+Development milestones use numeric `vMAJOR.MINOR.PATCH` tags. See [CHANGELOG.md](CHANGELOG.md) for what each version contains. A version tag must point to a commit that passes CI and whose changelog, README version, and `--version` output agree.
