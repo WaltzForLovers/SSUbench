@@ -58,8 +58,8 @@ First tagged development snapshot. No browser interface or hosted demo is includ
 - Virtual points are for demonstration and cannot be purchased or redeemed.
 - Admin accounts require manual provisioning; public registration supports customers and executors.
 
-[0.0.1]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1
+[0.0.1]: https://github.com/WaltzForLovers/SSUbench/tree/v0.0.1
 
-[0.0.2]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2
+[0.0.2]: https://github.com/WaltzForLovers/SSUbench/tree/v0.0.2
 
-[0.0.3]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3
+[0.0.3]: https://github.com/WaltzForLovers/SSUbench/tree/v0.0.3

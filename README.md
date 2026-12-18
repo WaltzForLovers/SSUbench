@@ -6,8 +6,8 @@
 
 Customers publish tasks, executors apply, and points move after the customer accepts the work.
 
-[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3)
-[![Test](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml/badge.svg)](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml)
+[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/WaltzForLovers/SSUbench/tree/v0.0.3)
+[![Test](https://github.com/WaltzForLovers/SSUbench/actions/workflows/test.yml/badge.svg)](https://github.com/WaltzForLovers/SSUbench/actions/workflows/test.yml)
 ![Go](https://img.shields.io/badge/Go-1.25.4-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -31,9 +31,9 @@ Points have no cash value. Real payments, refunds, disputes, messaging, and noti
 
 | Version | Stage | Scope |
 | --- | --- | --- |
-| [0.0.3](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3) | Demo and workflow polish | Server-side work filters and counts, draft editing, reproducible demo, and screenshots |
-| [0.0.2](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2) | Browser workflow | Embedded interface, profiles, work submissions, point reservations, and pagination |
-| [0.0.1](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1) | Backend foundation | Core task and payment flow, access rules, migrations, tests, and API documentation |
+| [0.0.3](https://github.com/WaltzForLovers/SSUbench/tree/v0.0.3) | Demo and workflow polish | Server-side work filters and counts, draft editing, reproducible demo, and screenshots |
+| [0.0.2](https://github.com/WaltzForLovers/SSUbench/tree/v0.0.2) | Browser workflow | Embedded interface, profiles, work submissions, point reservations, and pagination |
+| [0.0.1](https://github.com/WaltzForLovers/SSUbench/tree/v0.0.1) | Backend foundation | Core task and payment flow, access rules, migrations, tests, and API documentation |
 
 The current build reports its version with `go run ./cmd/api --version`. Development versions use numeric tags such as `v0.0.1`, `v0.0.2`, and `v0.1.0`; APIs may change before `1.0.0`. See the [changelog](CHANGELOG.md) for release details.
 
@@ -101,8 +101,8 @@ draft ──publish──> published ──accept bid──> in_progress
 Requirements: Go 1.25.4, Docker with Compose, and the [`migrate` CLI](https://github.com/golang-migrate/migrate/tree/master/cmd/migrate). The commands below run the API on the host and PostgreSQL in Docker.
 
 ```bash
-git clone https://github.com/WaltzForLovers/_SSUbench.git
-cd _SSUbench
+git clone https://github.com/WaltzForLovers/SSUbench.git
+cd SSUbench
 cp .env.example .env
 make docker-up
 make migrate-up
