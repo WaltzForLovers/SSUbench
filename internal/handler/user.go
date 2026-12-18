@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -29,13 +30,39 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id":         user.ID,
-		"email":      user.Email,
-		"role":       user.Role,
-		"balance":    user.Balance,
-		"is_blocked": user.IsBlocked,
-		"created_at": user.CreatedAt,
+		"id":               user.ID,
+		"email":            user.Email,
+		"display_name":     user.DisplayName,
+		"role":             user.Role,
+		"balance":          user.Balance,
+		"reserved_balance": user.ReservedBalance,
+		"is_blocked":       user.IsBlocked,
+		"created_at":       user.CreatedAt,
 	})
+}
+
+func (h *Handler) setDisplayName(w http.ResponseWriter, r *http.Request) {
+	userID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	var input struct {
+		DisplayName string `json:"display_name" validate:"required,min=2,max=80"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.validate.Struct(input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.user.SetDisplayName(r.Context(), userID, input.DisplayName); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid display name")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "profile updated"})
 }
 
 func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {

@@ -41,6 +41,14 @@ func (m *BidRepo) ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, li
 	return args.Get(0).([]*domain.Bid), args.Error(1)
 }
 
+func (m *BidRepo) ListByExecutor(ctx context.Context, executorID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
+	args := m.Called(ctx, executorID, limit, offset)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]*domain.Bid), args.Error(1)
+}
+
 func (m *BidRepo) HasAcceptedBid(ctx context.Context, taskID uuid.UUID) (bool, error) {
 	args := m.Called(ctx, taskID)
 	return args.Bool(0), args.Error(1)

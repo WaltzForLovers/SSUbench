@@ -2,15 +2,15 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"time"
-
 	"errors"
+	"fmt"
 	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/repo"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"time"
 )
 
 // txTaskService расширяет taskService возможностью выполнять транзакции
@@ -43,8 +43,8 @@ func (s *txTaskService) Confirm(ctx context.Context, customerID, taskID uuid.UUI
 	defer tx.Rollback(ctx)
 
 	var task domain.Task
-	err = tx.QueryRow(ctx, `SELECT id, customer_id, executor_id, reward, status FROM tasks WHERE id = $1 FOR UPDATE`, taskID).
-		Scan(&task.ID, &task.CustomerID, &task.ExecutorID, &task.Reward, &task.Status)
+	err = tx.QueryRow(ctx, `SELECT id, customer_id, executor_id, reward, status, reward_reserved FROM tasks WHERE id = $1 FOR UPDATE`, taskID).
+		Scan(&task.ID, &task.CustomerID, &task.ExecutorID, &task.Reward, &task.Status, &task.RewardReserved)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrTaskNotFound
@@ -67,10 +67,12 @@ func (s *txTaskService) Confirm(ctx context.Context, customerID, taskID uuid.UUI
 	executorID := *task.ExecutorID
 
 	// 1. Списываем у заказчика
-	result, err := tx.Exec(ctx,
-		`UPDATE users SET balance = balance - $1, updated_at = NOW() WHERE id = $2 AND balance >= $1`,
-		task.Reward, customerID,
-	)
+	var result pgconn.CommandTag
+	if task.RewardReserved {
+		result, err = tx.Exec(ctx, `UPDATE users SET balance = balance - $1, reserved_balance = reserved_balance - $1, updated_at = NOW() WHERE id = $2 AND reserved_balance >= $1`, task.Reward, customerID)
+	} else {
+		result, err = tx.Exec(ctx, `UPDATE users SET balance = balance - $1, updated_at = NOW() WHERE id = $2 AND balance - reserved_balance >= $1`, task.Reward, customerID)
+	}
 	if err != nil {
 		return fmt.Errorf("txTaskService.Confirm debit: %w", err)
 	}

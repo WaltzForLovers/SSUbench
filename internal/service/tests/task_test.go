@@ -102,7 +102,7 @@ func TestTaskService_MarkCompleted_NotExecutor(t *testing.T) {
 
 	taskRepo.On("GetByID", context.Background(), taskID).Return(task, nil)
 
-	err := svc.MarkCompleted(context.Background(), executorID, taskID)
+	err := svc.MarkCompleted(context.Background(), executorID, taskID, service.SubmitWorkInput{Note: "Finished work"})
 	assert.ErrorIs(t, err, domain.ErrForbidden)
 }
 

@@ -67,11 +67,20 @@ func (r *bidRepo) GetByTaskAndExecutor(ctx context.Context, taskID, executorID u
 }
 
 func (r *bidRepo) ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
-	query := `SELECT b.* FROM bids b JOIN tasks t ON t.id = b.task_id WHERE b.task_id = $1 AND (t.customer_id = $2 OR b.executor_id = $2) ORDER BY b.created_at DESC LIMIT $3 OFFSET $4`
+	query := `SELECT b.*, u.display_name AS executor_name FROM bids b JOIN tasks t ON t.id = b.task_id JOIN users u ON u.id = b.executor_id WHERE b.task_id = $1 AND (t.customer_id = $2 OR b.executor_id = $2) ORDER BY b.created_at DESC LIMIT $3 OFFSET $4`
 
 	var bids []*domain.Bid
 	if err := pgxscan.Select(ctx, r.db, &bids, query, taskID, viewerID, limit, offset); err != nil {
 		return nil, fmt.Errorf("bidRepo.ListByTask: %w", err)
+	}
+	return bids, nil
+}
+
+func (r *bidRepo) ListByExecutor(ctx context.Context, executorID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
+	query := `SELECT b.*, u.display_name AS executor_name FROM bids b JOIN users u ON u.id = b.executor_id WHERE b.executor_id = $1 ORDER BY b.created_at DESC LIMIT $2 OFFSET $3`
+	var bids []*domain.Bid
+	if err := pgxscan.Select(ctx, r.db, &bids, query, executorID, limit, offset); err != nil {
+		return nil, fmt.Errorf("bidRepo.ListByExecutor: %w", err)
 	}
 	return bids, nil
 }

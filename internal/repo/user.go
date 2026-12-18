@@ -22,12 +22,13 @@ func NewUserRepo(db *pgxpool.Pool) UserRepo {
 
 func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 	query := `
-		INSERT INTO users (id, email, password_hash, role, balance, is_blocked, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO users (id, email, display_name, password_hash, role, balance, is_blocked, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	`
 	_, err := r.db.Exec(ctx, query,
 		user.ID,
 		user.Email,
+		user.DisplayName,
 		user.PasswordHash,
 		user.Role,
 		user.Balance,
@@ -37,6 +38,14 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 	)
 	if err != nil {
 		return fmt.Errorf("userRepo.Create: %w", err)
+	}
+	return nil
+}
+
+func (r *userRepo) SetDisplayName(ctx context.Context, id uuid.UUID, name string) error {
+	_, err := r.db.Exec(ctx, `UPDATE users SET display_name = $1, updated_at = NOW() WHERE id = $2`, name, id)
+	if err != nil {
+		return fmt.Errorf("userRepo.SetDisplayName: %w", err)
 	}
 	return nil
 }

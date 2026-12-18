@@ -10,6 +10,7 @@ import (
 	"github.com/FelixWinchester/ssubench/internal/middleware"
 	"github.com/FelixWinchester/ssubench/internal/repo"
 	"github.com/FelixWinchester/ssubench/internal/service"
+	"github.com/FelixWinchester/ssubench/web"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-playground/validator/v10"
@@ -69,6 +70,7 @@ func (h *Handler) InitRoutes() http.Handler {
 
 		// Users
 		r.Get("/users/me", h.getMe)
+		r.Patch("/users/me", h.setDisplayName)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireRole(domain.RoleAdmin))
 			r.Get("/users", h.listUsers)
@@ -78,6 +80,7 @@ func (h *Handler) InitRoutes() http.Handler {
 
 		// Tasks
 		r.Get("/tasks", h.listTasks)
+		r.Get("/tasks/mine", h.listMyTasks)
 		r.Get("/tasks/{id}", h.getTask)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireRole(domain.RoleCustomer))
@@ -93,6 +96,7 @@ func (h *Handler) InitRoutes() http.Handler {
 
 		// Bids
 		r.Get("/tasks/{id}/bids", h.listBids)
+		r.Get("/bids/me", h.listMyBids)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireRole(domain.RoleExecutor))
 			r.Post("/tasks/{id}/bids", h.createBid)
@@ -105,6 +109,7 @@ func (h *Handler) InitRoutes() http.Handler {
 		// Payments
 		r.Get("/payments", h.listPayments)
 	})
+	r.Handle("/*", http.FileServer(http.FS(web.Static)))
 
 	return r
 }

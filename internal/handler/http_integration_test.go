@@ -106,10 +106,22 @@ func TestHTTP_FullTaskAndPaymentFlow(t *testing.T) {
 	require.Len(t, ownerBids, 1)
 	a.request(t, "PATCH", fmt.Sprintf("/tasks/%s/bids/%s/accept", taskID, bidID), otherToken, nil, 403)
 	a.request(t, "PATCH", fmt.Sprintf("/tasks/%s/bids/%s/accept", taskID, bidID), ownerToken, nil, 200)
-	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", otherExecutorToken, nil, 403)
-	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", executorToken, nil, 200)
+	reservedProfile := a.request(t, "GET", "/users/me", ownerToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, float64(300), reservedProfile["reserved_balance"])
+	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", otherExecutorToken, map[string]any{"note": "The responsive page is ready."}, 403)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/complete", executorToken, map[string]any{"note": "The responsive page is ready.", "url": "https://example.com/result"}, 200)
 	ready := a.request(t, "GET", "/tasks/"+taskID, ownerToken, nil, 200)["data"].(map[string]any)
 	require.Equal(t, "awaiting_confirmation", ready["status"])
+	require.Equal(t, "The responsive page is ready.", ready["submission_note"])
+	require.Equal(t, "https://example.com/result", ready["submission_url"])
+	viewerTask := a.request(t, "GET", "/tasks/"+taskID, otherToken, nil, 200)["data"].(map[string]any)
+	require.NotContains(t, viewerTask, "submission_note")
+	require.NotContains(t, viewerTask, "submission_url")
+	filtered := a.request(t, "GET", "/tasks?status=published", ownerToken, nil, 200)["data"].([]any)
+	for _, item := range filtered {
+		require.Equal(t, "published", item.(map[string]any)["status"])
+	}
+	a.request(t, "GET", "/tasks?status=invalid", ownerToken, nil, 400)
 	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", otherToken, nil, 403)
 	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", ownerToken, nil, 200)
 	a.request(t, "PATCH", "/tasks/"+taskID+"/confirm", ownerToken, nil, 409)
@@ -118,6 +130,7 @@ func TestHTTP_FullTaskAndPaymentFlow(t *testing.T) {
 	owner := a.request(t, "GET", "/users/me", ownerToken, nil, 200)["data"].(map[string]any)
 	executor := a.request(t, "GET", "/users/me", executorToken, nil, 200)["data"].(map[string]any)
 	require.Equal(t, float64(700), owner["balance"])
+	require.Equal(t, float64(0), owner["reserved_balance"])
 	require.Equal(t, float64(1300), executor["balance"])
 	payments := a.request(t, "GET", "/payments", ownerToken, nil, 200)["data"].([]any)
 	require.Len(t, payments, 1)
@@ -151,5 +164,34 @@ func TestHTTP_BlockedUserAndRoleAccess(t *testing.T) {
 	users := a.request(t, "GET", "/users", adminToken, nil, 200)["data"].([]any)
 	for _, user := range users {
 		require.NotContains(t, user.(map[string]any), "password_hash")
+	}
+}
+
+func TestHTTP_MyWorkListsAndWebAssets(t *testing.T) {
+	a := newTestApp(t)
+	ownerID, ownerToken := a.register(t, domain.RoleCustomer)
+	_, otherToken := a.register(t, domain.RoleCustomer)
+	_, executorToken := a.register(t, domain.RoleExecutor)
+	task := a.request(t, "POST", "/tasks", ownerToken, map[string]any{"title": "Design a page", "description": "Design a responsive page", "reward": 100}, 201)["data"].(map[string]any)
+	taskID := task["id"].(string)
+	ownerTasks := a.request(t, "GET", "/tasks/mine", ownerToken, nil, 200)["data"].([]any)
+	require.Len(t, ownerTasks, 1)
+	require.Equal(t, ownerID, ownerTasks[0].(map[string]any)["customer_id"])
+	otherTasks := a.request(t, "GET", "/tasks/mine", otherToken, nil, 200)["data"].([]any)
+	require.Empty(t, otherTasks)
+	a.request(t, "PATCH", "/tasks/"+taskID+"/publish", ownerToken, nil, 200)
+	a.request(t, "POST", "/tasks/"+taskID+"/bids", executorToken, map[string]any{"comment": "I can do it"}, 201)
+	myBids := a.request(t, "GET", "/bids/me", executorToken, nil, 200)["data"].([]any)
+	require.Len(t, myBids, 1)
+	require.Equal(t, taskID, myBids[0].(map[string]any)["task_id"])
+	a.request(t, "GET", "/bids/me", ownerToken, nil, 403)
+
+	for path, contentType := range map[string]string{"/": "text/html", "/style.css": "text/css", "/app.js": "text/javascript", "/favicon.svg": "image/svg+xml"} {
+		req := httptest.NewRequest("GET", path, nil)
+		rr := httptest.NewRecorder()
+		a.router.ServeHTTP(rr, req)
+		require.Equal(t, 200, rr.Code, path)
+		require.Contains(t, rr.Header().Get("Content-Type"), contentType, path)
+		require.NotEmpty(t, rr.Body.String())
 	}
 }

@@ -50,3 +50,8 @@ func (m *UserRepo) SetBlocked(ctx context.Context, id uuid.UUID, blocked bool) e
 	args := m.Called(ctx, id, blocked)
 	return args.Error(0)
 }
+
+func (m *UserRepo) SetDisplayName(ctx context.Context, id uuid.UUID, name string) error {
+	args := m.Called(ctx, id, name)
+	return args.Error(0)
+}

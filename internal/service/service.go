@@ -18,21 +18,24 @@ type UserService interface {
 	List(ctx context.Context, limit, offset int) ([]*domain.User, error)
 	Block(ctx context.Context, adminID, userID uuid.UUID) error
 	Unblock(ctx context.Context, adminID, userID uuid.UUID) error
+	SetDisplayName(ctx context.Context, userID uuid.UUID, name string) error
 }
 
 type TaskService interface {
 	Create(ctx context.Context, input CreateTaskInput) (*domain.Task, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
-	List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
+	List(ctx context.Context, viewerID uuid.UUID, status string, limit, offset int) ([]*domain.Task, error)
+	ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
 	Publish(ctx context.Context, customerID, taskID uuid.UUID) error
 	Cancel(ctx context.Context, customerID, taskID uuid.UUID) error
-	MarkCompleted(ctx context.Context, executorID, taskID uuid.UUID) error
+	MarkCompleted(ctx context.Context, executorID, taskID uuid.UUID, input SubmitWorkInput) error
 	Confirm(ctx context.Context, customerID, taskID uuid.UUID) error
 }
 
 type BidService interface {
 	Create(ctx context.Context, input CreateBidInput) (*domain.Bid, error)
 	ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
+	ListByExecutor(ctx context.Context, executorID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
 	Accept(ctx context.Context, customerID, taskID, bidID uuid.UUID) error
 }
 
@@ -43,9 +46,10 @@ type PaymentService interface {
 // Input structs
 
 type RegisterInput struct {
-	Email    string      `json:"email"    validate:"required,email"`
-	Password string      `json:"password" validate:"required,min=6"`
-	Role     domain.Role `json:"role"     validate:"required,oneof=customer executor"`
+	Email       string      `json:"email"    validate:"required,email"`
+	Password    string      `json:"password" validate:"required,min=6"`
+	Role        domain.Role `json:"role"     validate:"required,oneof=customer executor"`
+	DisplayName string      `json:"display_name" validate:"omitempty,min=2,max=80"`
 }
 
 type LoginInput struct {
@@ -64,4 +68,9 @@ type CreateBidInput struct {
 	TaskID     uuid.UUID `validate:"required"`
 	ExecutorID uuid.UUID `validate:"required"`
 	Comment    string    `json:"comment" validate:"max=1000"`
+}
+
+type SubmitWorkInput struct {
+	Note string `json:"note" validate:"required,min=10,max=2000"`
+	URL  string `json:"url" validate:"omitempty,http_url,max=2048"`
 }

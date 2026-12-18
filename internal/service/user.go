@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/repo"
@@ -11,6 +12,14 @@ import (
 
 type userService struct {
 	userRepo repo.UserRepo
+}
+
+func (s *userService) SetDisplayName(ctx context.Context, userID uuid.UUID, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) < 2 || len([]rune(name)) > 80 {
+		return domain.ErrForbidden
+	}
+	return s.userRepo.SetDisplayName(ctx, userID, name)
 }
 
 func NewUserService(userRepo repo.UserRepo) UserService {

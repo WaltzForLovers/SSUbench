@@ -39,3 +39,5 @@ jobs:
           SSUBENCH_TEST_DSN: postgres://postgres:postgres@localhost:5432/ssubench_test?sslmode=disable
       - name: Verify formatting
         run: test -z "$(gofmt -l cmd internal)"
+      - name: Verify browser script syntax
+        run: node --check web/static/app.js

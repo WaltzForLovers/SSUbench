@@ -14,13 +14,16 @@ type UserRepo interface {
 	List(ctx context.Context, limit, offset int) ([]*domain.User, error)
 	UpdateBalance(ctx context.Context, id uuid.UUID, delta int64) error
 	SetBlocked(ctx context.Context, id uuid.UUID, blocked bool) error
+	SetDisplayName(ctx context.Context, id uuid.UUID, name string) error
 }
 
 type TaskRepo interface {
 	Create(ctx context.Context, task *domain.Task) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
-	List(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
+	List(ctx context.Context, viewerID uuid.UUID, status string, limit, offset int) ([]*domain.Task, error)
+	ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status domain.TaskStatus) error
+	SubmitWork(ctx context.Context, id uuid.UUID, note, url string) error
 	AssignExecutor(ctx context.Context, taskID, executorID uuid.UUID) error
 }
 
@@ -29,6 +32,7 @@ type BidRepo interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Bid, error)
 	GetByTaskAndExecutor(ctx context.Context, taskID, executorID uuid.UUID) (*domain.Bid, error)
 	ListByTask(ctx context.Context, taskID, viewerID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
+	ListByExecutor(ctx context.Context, executorID uuid.UUID, limit, offset int) ([]*domain.Bid, error)
 	HasAcceptedBid(ctx context.Context, taskID uuid.UUID) (bool, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status domain.BidStatus) error
 	RejectOtherBids(ctx context.Context, taskID, acceptedBidID uuid.UUID) error

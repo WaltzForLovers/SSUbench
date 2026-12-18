@@ -2,6 +2,23 @@
 
 SSUbench uses numeric version tags during development. Versions below `1.0.0` may change the API. Prerelease labels can be introduced when a release candidate is ready for broader testing.
 
+## [0.0.2] - 2026-12-18
+
+Local browser workflow for customers and executors.
+
+### Added
+
+- Embedded responsive interface with task, bid, result, profile, and points screens.
+- Display names for users; result note and optional URL when work is submitted.
+- Atomic reward reservation when a bid is accepted, with available and reserved balances.
+- Post-delivery payment from the reserved amount, and paginated lists.
+- Tests for concurrent reservations and the complete HTTP workflow; browser script syntax check in CI.
+
+### Known limitations
+
+- No hosted demo, notifications, dispute flow, refunds, or real payments.
+- Account roles are fixed after registration; admin provisioning remains manual.
+
 ## [0.0.1] - 2026-12-18
 
 First tagged development snapshot. No browser interface or hosted demo is included.
@@ -27,3 +44,5 @@ First tagged development snapshot. No browser interface or hosted demo is includ
 - Admin accounts require manual provisioning; public registration supports customers and executors.
 
 [0.0.1]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1
+
+[0.0.2]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2

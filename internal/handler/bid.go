@@ -83,6 +83,28 @@ func (h *Handler) listBids(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, bids)
 }
 
+func (h *Handler) listMyBids(w http.ResponseWriter, r *http.Request) {
+	executorID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if middleware.GetUserRole(r.Context()) != string(domain.RoleExecutor) {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	limit, offset := getPagination(r)
+	bids, err := h.bid.ListByExecutor(r.Context(), executorID, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if bids == nil {
+		bids = []*domain.Bid{}
+	}
+	writeJSON(w, http.StatusOK, bids)
+}
+
 func (h *Handler) acceptBid(w http.ResponseWriter, r *http.Request) {
 	userIDStr := middleware.GetUserID(r.Context())
 	customerID, err := uuid.Parse(userIDStr)
@@ -115,6 +137,8 @@ func (h *Handler) acceptBid(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusConflict, err.Error())
 		case errors.Is(err, domain.ErrBidAlreadyAccepted):
 			writeError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, domain.ErrInsufficientBalance):
+			writeError(w, http.StatusPaymentRequired, err.Error())
 		default:
 			writeError(w, http.StatusInternalServerError, "internal server error")
 		}

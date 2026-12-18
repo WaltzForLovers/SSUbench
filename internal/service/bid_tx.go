@@ -30,7 +30,8 @@ func (s *txBidService) Accept(ctx context.Context, customerID, taskID, bidID uui
 
 	var owner uuid.UUID
 	var status domain.TaskStatus
-	err = tx.QueryRow(ctx, `SELECT customer_id, status FROM tasks WHERE id = $1 FOR UPDATE`, taskID).Scan(&owner, &status)
+	var reward int64
+	err = tx.QueryRow(ctx, `SELECT customer_id, status, reward FROM tasks WHERE id = $1 FOR UPDATE`, taskID).Scan(&owner, &status, &reward)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrTaskNotFound
 	}
@@ -56,6 +57,13 @@ func (s *txBidService) Accept(ctx context.Context, customerID, taskID, bidID uui
 	if bidStatus != domain.BidStatusPending {
 		return domain.ErrBidAlreadyAccepted
 	}
+	reservation, err := tx.Exec(ctx, `UPDATE users SET reserved_balance = reserved_balance + $1, updated_at = NOW() WHERE id = $2 AND balance - reserved_balance >= $1`, reward, owner)
+	if err != nil {
+		return fmt.Errorf("accept bid reserve points: %w", err)
+	}
+	if reservation.RowsAffected() != 1 {
+		return domain.ErrInsufficientBalance
+	}
 
 	if _, err = tx.Exec(ctx, `UPDATE bids SET status = 'accepted', updated_at = NOW() WHERE id = $1`, bidID); err != nil {
 		return fmt.Errorf("accept bid update: %w", err)
@@ -63,7 +71,7 @@ func (s *txBidService) Accept(ctx context.Context, customerID, taskID, bidID uui
 	if _, err = tx.Exec(ctx, `UPDATE bids SET status = 'rejected', updated_at = NOW() WHERE task_id = $1 AND id <> $2 AND status = 'pending'`, taskID, bidID); err != nil {
 		return fmt.Errorf("accept bid reject others: %w", err)
 	}
-	if _, err = tx.Exec(ctx, `UPDATE tasks SET executor_id = $1, status = 'in_progress', updated_at = NOW() WHERE id = $2`, executorID, taskID); err != nil {
+	if _, err = tx.Exec(ctx, `UPDATE tasks SET executor_id = $1, status = 'in_progress', reward_reserved = TRUE, updated_at = NOW() WHERE id = $2`, executorID, taskID); err != nil {
 		return fmt.Errorf("accept bid assign: %w", err)
 	}
 	return tx.Commit(ctx)

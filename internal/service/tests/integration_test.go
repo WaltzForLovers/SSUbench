@@ -113,6 +113,43 @@ func TestIntegration_AcceptOneBidUnderConcurrency(t *testing.T) {
 	var accepted int
 	require.NoError(t, db.QueryRow(ctx, `SELECT count(*) FROM bids WHERE task_id=$1 AND status='accepted'`, taskID).Scan(&accepted))
 	require.Equal(t, 1, accepted)
+	var reserved int64
+	require.NoError(t, db.QueryRow(ctx, `SELECT reserved_balance FROM users WHERE id=$1`, owner).Scan(&reserved))
+	require.Equal(t, int64(300), reserved)
+}
+
+func TestIntegration_ReservationsCannotOverspend(t *testing.T) {
+	db := integrationDB(t)
+	ctx := context.Background()
+	owner := insertUser(t, db, domain.RoleCustomer, 500)
+	executor := insertUser(t, db, domain.RoleExecutor, 0)
+	svc := service.NewTxBidService(db, repo.NewBidRepo(db), repo.NewTaskRepo(db))
+	tasks := []uuid.UUID{insertTask(t, db, owner, uuid.Nil, domain.TaskStatusPublished, 300), insertTask(t, db, owner, uuid.Nil, domain.TaskStatusPublished, 300)}
+	bids := []uuid.UUID{uuid.New(), uuid.New()}
+	for i := range tasks {
+		_, err := db.Exec(ctx, `INSERT INTO bids (id, task_id, executor_id) VALUES ($1,$2,$3)`, bids[i], tasks[i], executor)
+		require.NoError(t, err)
+	}
+	var wg sync.WaitGroup
+	results := make([]error, 2)
+	for i := range tasks {
+		wg.Add(1)
+		go func(i int) { defer wg.Done(); results[i] = svc.Accept(ctx, owner, tasks[i], bids[i]) }(i)
+	}
+	wg.Wait()
+	successes := 0
+	for _, err := range results {
+		if err == nil {
+			successes++
+		} else {
+			require.ErrorIs(t, err, domain.ErrInsufficientBalance)
+		}
+	}
+	require.Equal(t, 1, successes)
+	var balance, reserved int64
+	require.NoError(t, db.QueryRow(ctx, `SELECT balance, reserved_balance FROM users WHERE id=$1`, owner).Scan(&balance, &reserved))
+	require.Equal(t, int64(500), balance)
+	require.Equal(t, int64(300), reserved)
 }
 
 func TestIntegration_Visibility(t *testing.T) {
@@ -124,12 +161,12 @@ func TestIntegration_Visibility(t *testing.T) {
 	draftID := insertTask(t, db, owner, uuid.Nil, domain.TaskStatusDraft, 100)
 	publishedID := insertTask(t, db, owner, uuid.Nil, domain.TaskStatusPublished, 100)
 	tasks := repo.NewTaskRepo(db)
-	visible, err := tasks.List(ctx, other, 100, 0)
+	visible, err := tasks.List(ctx, other, "", 100, 0)
 	require.NoError(t, err)
 	for _, task := range visible {
 		require.NotEqual(t, draftID, task.ID)
 	}
-	visible, err = tasks.List(ctx, owner, 100, 0)
+	visible, err = tasks.List(ctx, owner, "", 100, 0)
 	require.NoError(t, err)
 	foundDraft := false
 	for _, task := range visible {

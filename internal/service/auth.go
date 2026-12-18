@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/FelixWinchester/ssubench/internal/domain"
@@ -45,9 +46,14 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*domai
 	}
 
 	now := time.Now()
+	name := strings.TrimSpace(input.DisplayName)
+	if name == "" {
+		name = strings.SplitN(input.Email, "@", 2)[0]
+	}
 	user := &domain.User{
 		ID:           uuid.New(),
 		Email:        input.Email,
+		DisplayName:  name,
 		PasswordHash: string(hash),
 		Role:         input.Role,
 		Balance:      s.initialBalance,

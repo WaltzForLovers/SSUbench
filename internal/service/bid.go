@@ -64,6 +64,14 @@ func (s *bidService) ListByTask(ctx context.Context, taskID, viewerID uuid.UUID,
 	return bids, nil
 }
 
+func (s *bidService) ListByExecutor(ctx context.Context, executorID uuid.UUID, limit, offset int) ([]*domain.Bid, error) {
+	bids, err := s.bidRepo.ListByExecutor(ctx, executorID, limit, offset)
+	if err != nil {
+		return nil, fmt.Errorf("bidService.ListByExecutor: %w", err)
+	}
+	return bids, nil
+}
+
 func (s *bidService) Accept(ctx context.Context, customerID, taskID, bidID uuid.UUID) error {
 	// Проверяем задачу
 	task, err := s.taskRepo.GetByID(ctx, taskID)

@@ -38,12 +38,13 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"id":         user.ID,
-		"email":      user.Email,
-		"role":       user.Role,
-		"balance":    user.Balance,
-		"created_at": user.CreatedAt,
-		"token":      token,
+		"id":           user.ID,
+		"email":        user.Email,
+		"display_name": user.DisplayName,
+		"role":         user.Role,
+		"balance":      user.Balance,
+		"created_at":   user.CreatedAt,
+		"token":        token,
 	})
 }
 

@@ -2,17 +2,17 @@
 
 # SSUbench
 
-**A task marketplace API with virtual point payments.**
+**A task marketplace with virtual point payments.**
 
 Customers publish tasks, executors apply, and points move after the customer accepts the work.
 
-[![Version](https://img.shields.io/badge/version-0.0.1-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1)
+[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2)
 [![Test](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml/badge.svg)](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml)
 ![Go](https://img.shields.io/badge/Go-1.25.4-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Current stage:** early backend development. There is no browser interface or hosted demo yet.
+**Current stage:** a local browser application for the complete customer and executor workflow. There is no hosted demo yet.
 
 </div>
 
@@ -20,10 +20,10 @@ Customers publish tasks, executors apply, and points move after the customer acc
 
 1. A customer registers and receives an initial balance of demonstration points.
 2. The customer creates a draft and publishes it. Executors can apply once each.
-3. The customer accepts one bid. The selected executor marks the work ready.
+3. The customer accepts one bid and reserves its reward. The executor submits a result note and optional URL.
 4. The customer confirms the work. A database transaction transfers the reward and records one payment.
 
-The API also provides profiles, payment history, and admin account blocking. Drafts are visible only to their owners. A task owner sees all bids on that task; an executor sees their own bids. Blocked accounts cannot continue using existing tokens.
+The interface and API also provide display names, available and reserved balances, payment history, and admin account blocking. Drafts are visible only to their owners. A task owner sees all bids on that task; an executor sees their own bids. Blocked accounts cannot continue using existing tokens.
 
 Points have no cash value. Real payments, refunds, disputes, messaging, and notifications are not implemented.
 
@@ -31,9 +31,14 @@ Points have no cash value. Real payments, refunds, disputes, messaging, and noti
 
 | Version | Stage | Scope |
 | --- | --- | --- |
+| [0.0.2](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2) | Browser workflow | Embedded interface, profiles, work submissions, point reservations, and pagination |
 | [0.0.1](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1) | Backend foundation | Core task and payment flow, access rules, migrations, tests, and API documentation |
 
 The current build reports its version with `go run ./cmd/api --version`. Development versions use numeric tags such as `v0.0.1`, `v0.0.2`, and `v0.1.0`; APIs may change before `1.0.0`. See the [changelog](CHANGELOG.md) for release details.
+
+## Interface
+
+The embedded interface has Russian text and responsive layouts for desktop and mobile. Customers create and publish tasks, compare named bids, review submitted work, and confirm the point transfer. Executors browse published tasks, apply, and submit a result note with an optional link. The points screen separates total, available, and reserved balances. [Interface specification](docs/interface-spec.md) documents the visual system.
 
 ## Architecture
 
@@ -56,6 +61,7 @@ flowchart LR
 | `internal/repo` | PostgreSQL queries |
 | `migrations` | Numbered database schema changes |
 | `docs/openapi.yaml` | HTTP API contract |
+| `web/static` | Browser interface embedded in the Go binary |
 
 Task states:
 
@@ -80,7 +86,7 @@ make migrate-up
 make run
 ```
 
-The API listens on `http://localhost:8080`. `.env.example` contains local development values. Set a new, private `JWT_SECRET` before running anywhere beyond a local demo. `make docker-down` stops the database container; its volume persists.
+The interface and API are available at `http://localhost:8080`. Open the URL in a browser to use the customer and executor screens. `.env.example` contains local development values. Set a new, private `JWT_SECRET` before running anywhere beyond a local demo. `make docker-down` stops the database container; its volume persists.
 
 To run both services in containers, set `JWT_SECRET` in `.env`, apply migrations, then run `docker compose up --build`. The application container does not apply migrations automatically.
 
@@ -106,9 +112,10 @@ The complete contract, request examples, and response schemas are in [OpenAPI](d
 | Area | Routes | Access |
 | --- | --- | --- |
 | Authentication | `POST /auth/register`, `POST /auth/login` | Public |
-| Profiles and accounts | `GET /users/me`, `GET /users`, `PATCH /users/{id}/block`, `PATCH /users/{id}/unblock` | Signed-in user; listing and blocking require admin |
+| Profiles and accounts | `GET /users/me`, `PATCH /users/me`, `GET /users`, `PATCH /users/{id}/block`, `PATCH /users/{id}/unblock` | Signed-in user; listing and blocking require admin |
 | Tasks | `GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}/publish`, `/cancel`, `/complete`, `/confirm` | Signed-in user; mutations require the relevant role and ownership |
 | Bids | `GET /tasks/{id}/bids`, `POST /tasks/{id}/bids`, `PATCH /tasks/{id}/bids/{bid_id}/accept` | Signed-in user; bid creation requires executor, acceptance requires owner |
+| My work | `GET /tasks/mine`, `GET /bids/me` | Signed-in user; bids require executor |
 | Payments | `GET /payments` | Payer or payee sees their own history |
 
 Register a customer:
@@ -135,11 +142,11 @@ Integration tests require a **dedicated, migrated** PostgreSQL database. They cr
 SSUBENCH_TEST_DSN='postgres://postgres:postgres@localhost:5432/ssubench_test?sslmode=disable' go test ./...
 ```
 
-They cover the complete HTTP workflow, access rules, blocked accounts, concurrent bid selection, and exactly-once payment. GitHub Actions starts PostgreSQL, applies migrations, checks formatting, and runs the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+They cover the complete HTTP workflow, reward reservation, access rules, blocked accounts, concurrent bid selection, and exactly-once payment. GitHub Actions starts PostgreSQL, applies migrations, checks formatting, and runs the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ## Roadmap
 
-- Browser interface for customers and executors, followed by a reproducible demo.
+- Reproducible hosted demo with sample accounts and seed data.
 - Clearer error handling and migration testing against supported PostgreSQL versions.
 - User feedback on the core workflow before adding search, notifications, or more complex marketplace features.
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/FelixWinchester/ssubench/internal/domain"
 	"github.com/FelixWinchester/ssubench/internal/middleware"
@@ -62,6 +63,7 @@ func (h *Handler) getTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	hideSubmission(task, middleware.GetUserID(r.Context()))
 	writeJSON(w, http.StatusOK, task)
 }
 
@@ -73,7 +75,12 @@ func (h *Handler) listTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tasks, err := h.task.List(r.Context(), viewerID, limit, offset)
+	status := r.URL.Query().Get("status")
+	if status != "" && status != "published" {
+		writeError(w, http.StatusBadRequest, "invalid status filter")
+		return
+	}
+	tasks, err := h.task.List(r.Context(), viewerID, status, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -81,7 +88,31 @@ func (h *Handler) listTasks(w http.ResponseWriter, r *http.Request) {
 	if tasks == nil {
 		tasks = []*domain.Task{}
 	}
+	for _, task := range tasks {
+		hideSubmission(task, viewerID.String())
+	}
 
+	writeJSON(w, http.StatusOK, tasks)
+}
+
+func (h *Handler) listMyTasks(w http.ResponseWriter, r *http.Request) {
+	viewerID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	limit, offset := getPagination(r)
+	tasks, err := h.task.ListByUser(r.Context(), viewerID, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if tasks == nil {
+		tasks = []*domain.Task{}
+	}
+	for _, task := range tasks {
+		hideSubmission(task, viewerID.String())
+	}
 	writeJSON(w, http.StatusOK, tasks)
 }
 
@@ -162,8 +193,19 @@ func (h *Handler) completeTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid task id")
 		return
 	}
+	var input service.SubmitWorkInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	input.Note = strings.TrimSpace(input.Note)
+	input.URL = strings.TrimSpace(input.URL)
+	if err := h.validate.Struct(input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
-	if err = h.task.MarkCompleted(r.Context(), executorID, taskID); err != nil {
+	if err = h.task.MarkCompleted(r.Context(), executorID, taskID, input); err != nil {
 		switch {
 		case errors.Is(err, domain.ErrTaskNotFound):
 			writeError(w, http.StatusNotFound, err.Error())
@@ -211,4 +253,12 @@ func (h *Handler) confirmTask(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"message": "task confirmed, payment processed"})
+}
+
+func hideSubmission(task *domain.Task, viewerID string) {
+	if task.CustomerID.String() == viewerID || (task.ExecutorID != nil && task.ExecutorID.String() == viewerID) {
+		return
+	}
+	task.SubmissionNote = ""
+	task.SubmissionURL = ""
 }
