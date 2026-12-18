@@ -434,6 +434,21 @@ p {
   color:var(--brand);
   border-color:var(--brand)
 }
+.tab-count {
+  display:inline-block;
+  min-width:1.45em;
+  padding:1px 5px;
+  margin-left:3px;
+  border-radius:999px;
+  background:#edf1f6;
+  color:#536176;
+  font-size:.72rem;
+  text-align:center
+}
+.tab.active .tab-count {
+  background:var(--brand-soft);
+  color:var(--brand)
+}
 .columns {
   display:grid;
   grid-template-columns:minmax(0,1fr) 286px;

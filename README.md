@@ -6,7 +6,7 @@
 
 Customers publish tasks, executors apply, and points move after the customer accepts the work.
 
-[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2)
+[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3)
 [![Test](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml/badge.svg)](https://github.com/WaltzForLovers/_SSUbench/actions/workflows/test.yml)
 ![Go](https://img.shields.io/badge/Go-1.25.4-00ADD8?logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
@@ -31,6 +31,7 @@ Points have no cash value. Real payments, refunds, disputes, messaging, and noti
 
 | Version | Stage | Scope |
 | --- | --- | --- |
+| [0.0.3](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3) | Demo and workflow polish | Server-side work filters and counts, draft editing, reproducible demo, and screenshots |
 | [0.0.2](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2) | Browser workflow | Embedded interface, profiles, work submissions, point reservations, and pagination |
 | [0.0.1](https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1) | Backend foundation | Core task and payment flow, access rules, migrations, tests, and API documentation |
 
@@ -39,6 +40,28 @@ The current build reports its version with `go run ./cmd/api --version`. Develop
 ## Interface
 
 The embedded interface has Russian text and responsive layouts for desktop and mobile. Customers create and publish tasks, compare named bids, review submitted work, and confirm the point transfer. Executors browse published tasks, apply, and submit a result note with an optional link. The points screen separates total, available, and reserved balances. [Interface specification](docs/interface-spec.md) documents the visual system.
+
+### Local demo
+
+Run `./scripts/demo.sh` from the repository root. It starts PostgreSQL with Docker Compose on local port `55440`, creates and migrates an isolated `ssubench_demo` database, loads sample data, and serves the interface at `http://localhost:8080`. The script requires Docker, Go, and the `migrate` CLI. Set `POSTGRES_HOST_PORT` if port `55440` is occupied. It seeds a fresh demo database once; rerunning the script preserves changes you made during the walkthrough.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Customer | `demo.customer@ssubench.local` | `DemoPass123` |
+| Executor | `demo.executor@ssubench.local` | `DemoPass123` |
+| Applicant | `demo.applicant@ssubench.local` | `DemoPass123` |
+
+These credentials are only for the local demo. The customer starts with a draft, a published task with a pending bid, a task in progress, work awaiting confirmation, and a paid task. To try the full path, edit and publish the draft as the customer, apply as an executor, choose the bid as the customer, submit work as the executor, and confirm as the customer. Balances and statuses are demonstration data with no cash value.
+
+![Customer work overview](docs/screenshots/customer-work.jpg)
+
+![Customer reviewing a result](docs/screenshots/work-review.jpg)
+
+![Executor work overview](docs/screenshots/executor-work.jpg)
+
+![Executor submitting work](docs/screenshots/executor-submit.jpg)
+
+![Executor work on mobile](docs/screenshots/mobile-work.jpg)
 
 ## Architecture
 
@@ -113,9 +136,9 @@ The complete contract, request examples, and response schemas are in [OpenAPI](d
 | --- | --- | --- |
 | Authentication | `POST /auth/register`, `POST /auth/login` | Public |
 | Profiles and accounts | `GET /users/me`, `PATCH /users/me`, `GET /users`, `PATCH /users/{id}/block`, `PATCH /users/{id}/unblock` | Signed-in user; listing and blocking require admin |
-| Tasks | `GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}/publish`, `/cancel`, `/complete`, `/confirm` | Signed-in user; mutations require the relevant role and ownership |
+| Tasks | `GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `/publish`, `/cancel`, `/complete`, `/confirm` | Signed-in user; mutations require the relevant role and ownership |
 | Bids | `GET /tasks/{id}/bids`, `POST /tasks/{id}/bids`, `PATCH /tasks/{id}/bids/{bid_id}/accept` | Signed-in user; bid creation requires executor, acceptance requires owner |
-| My work | `GET /tasks/mine`, `GET /bids/me` | Signed-in user; bids require executor |
+| My work | `GET /tasks/mine`, `GET /tasks/mine/summary`, `GET /bids/me` | Signed-in user; bids require executor |
 | Payments | `GET /payments` | Payer or payee sees their own history |
 
 Register a customer:
@@ -142,7 +165,7 @@ Integration tests require a **dedicated, migrated** PostgreSQL database. They cr
 SSUBENCH_TEST_DSN='postgres://postgres:postgres@localhost:5432/ssubench_test?sslmode=disable' go test ./...
 ```
 
-They cover the complete HTTP workflow, reward reservation, access rules, blocked accounts, concurrent bid selection, and exactly-once payment. GitHub Actions starts PostgreSQL, applies migrations, checks formatting, and runs the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+They cover the complete HTTP workflow, work filters and draft editing, reward reservation, access rules, blocked accounts, concurrent bid selection, and exactly-once payment. GitHub Actions starts PostgreSQL, applies migrations, checks formatting, and runs the tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ## Roadmap
 

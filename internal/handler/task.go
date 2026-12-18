@@ -102,7 +102,16 @@ func (h *Handler) listMyTasks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, offset := getPagination(r)
-	tasks, err := h.task.ListByUser(r.Context(), viewerID, limit, offset)
+	view := r.URL.Query().Get("view")
+	if view == "" {
+		view = "all"
+	}
+	allowed := map[string]bool{"all": true, "attention": true, "published": true, "in_progress": true, "done": true, "pending": true, "awaiting_confirmation": true, "paid": true}
+	if !allowed[view] {
+		writeError(w, http.StatusBadRequest, "invalid view filter")
+		return
+	}
+	tasks, err := h.task.ListByUser(r.Context(), viewerID, view, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -114,6 +123,58 @@ func (h *Handler) listMyTasks(w http.ResponseWriter, r *http.Request) {
 		hideSubmission(task, viewerID.String())
 	}
 	writeJSON(w, http.StatusOK, tasks)
+}
+
+func (h *Handler) myTasksSummary(w http.ResponseWriter, r *http.Request) {
+	viewerID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	counts, err := h.task.CountByUser(r.Context(), viewerID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
+}
+
+func (h *Handler) updateTask(w http.ResponseWriter, r *http.Request) {
+	customerID, err := uuid.Parse(middleware.GetUserID(r.Context()))
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	taskID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid task id")
+		return
+	}
+	var input service.UpdateTaskInput
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	input.Title = strings.TrimSpace(input.Title)
+	input.Description = strings.TrimSpace(input.Description)
+	if err := h.validate.Struct(input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.task.UpdateDraft(r.Context(), customerID, taskID, input); err != nil {
+		switch {
+		case errors.Is(err, domain.ErrTaskNotFound):
+			writeError(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, domain.ErrForbidden):
+			writeError(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, domain.ErrTaskInvalidStatus):
+			writeError(w, http.StatusConflict, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "internal server error")
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"message": "draft updated"})
 }
 
 func (h *Handler) publishTask(w http.ResponseWriter, r *http.Request) {

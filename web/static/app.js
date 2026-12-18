@@ -35,6 +35,12 @@ function humanError(message, status) {
     'invalid task status transition': 'Статус задания изменился. Обновите страницу.',
     'insufficient balance': 'Недостаточно доступных баллов для выбора исполнителя.',
   };
+  if (message?.includes('Field validation')) {
+    const field = message.match(/validation for '([^']+)' failed on the '([^']+)' tag/);
+    const names = { Title: 'Название задачи', Description: 'Описание', Reward: 'Награда', Note: 'Что сделано', URL: 'Ссылка на результат', DisplayName: 'Имя', Email: 'Почта', Password: 'Пароль' };
+    const rules = { required: 'заполните поле', min: 'значение слишком короткое или маленькое', max: 'значение слишком длинное', email: 'укажите корректный адрес', http_url: 'укажите ссылку с http:// или https://' };
+    return field ? `${names[field[1]] || 'Поле'}: ${rules[field[2]] || 'проверьте значение'}.` : 'Проверьте заполнение полей и попробуйте снова.';
+  }
   return known[message] || (status >= 500 ? 'Ошибка сервера. Попробуйте позже.' : message || 'Не удалось выполнить действие.');
 }
 
@@ -97,24 +103,20 @@ async function renderTasks() {
 async function renderMy() {
   shell('my', 'Моя работа', `<div class="loading">Загружаем вашу работу…</div>`);
   const isCustomer = state.user.role === 'customer';
-  const all = await api(`/tasks/mine?limit=20&offset=${state.page * 20}`);
   const tabs = isCustomer ? [['all','Все'],['attention','Требуют внимания'],['published','Опубликованы'],['in_progress','В работе'],['done','Завершены']] : [['all','Все'],['pending','Отклики'],['in_progress','В работе'],['awaiting_confirmation','Ожидают'],['paid','Оплачено']];
   const current = tabs.some(([key]) => key === state.tab) ? state.tab : 'all';
-  const filtered = all.filter(task => {
-    if (current === 'all') return true;
-    if (current === 'attention') return task.status === 'awaiting_confirmation' || task.status === 'published';
-    if (current === 'done') return task.status === 'paid' || task.status === 'cancelled';
-    if (current === 'pending') return task.my_bid_status === 'pending';
-    return task.status === current;
-  });
-  const tabHTML = `<div class="tabs" role="tablist" aria-label="Статус работы">${tabs.map(([key,label]) => `<button class="tab ${current === key ? 'active' : ''}" type="button" data-action="tab" data-tab="${key}" role="tab" aria-selected="${current === key}">${label}</button>`).join('')}</div>`;
+  const [all, counts] = await Promise.all([
+    api(`/tasks/mine?view=${current}&limit=20&offset=${state.page * 20}`),
+    api('/tasks/mine/summary'),
+  ]);
+  const tabHTML = `<div class="tabs" role="tablist" aria-label="Статус работы">${tabs.map(([key,label]) => `<button class="tab ${current === key ? 'active' : ''}" type="button" data-action="tab" data-tab="${key}" role="tab" aria-selected="${current === key}">${label} <span class="tab-count">${counts[key] ?? 0}</span></button>`).join('')}</div>`;
   const hint = isCustomer ? 'Здесь собраны все ваши задания и действия, которые ждут решения.' : 'Отклики и назначенные задачи в одном месте.';
   const action = isCustomer ? `<a class="button primary" href="#/new">＋ Создать задание</a>` : `<a class="button secondary" href="#/tasks">Найти задания</a>`;
-  shell('my', 'Моя работа', `${pageHead('Моя работа', hint, action)}<div class="overview-grid"><div class="card metric"><div class="label">Всего заданий</div><div class="value">${state.page * 20 + all.length}${all.length === 20 ? '+' : ''}</div></div><div class="card metric"><div class="label">Требуют внимания</div><div class="value">${isCustomer ? all.filter(task => task.status === 'awaiting_confirmation' || task.status === 'published').length : all.filter(task => task.status === 'in_progress').length}</div></div><div class="card metric"><div class="label">Баланс</div><div class="value">${formatPoints(state.user.balance - state.user.reserved_balance)}</div></div></div>${tabHTML}${filtered.length ? `<div class="list">${filtered.map(task => taskCard(task, !isCustomer && task.my_bid_status ? escapeHTML(bidNames[task.my_bid_status] || '') : '')).join('')}</div>` : empty('Здесь пока пусто', isCustomer ? 'Начните с нового задания или откройте другую вкладку.' : 'Найдите интересную задачу и оставьте отклик.', action)}${pager(all.length)}`);
+  shell('my', 'Моя работа', `${pageHead('Моя работа', hint, action)}<div class="overview-grid"><div class="card metric"><div class="label">Всего заданий</div><div class="value">${counts.all ?? 0}</div></div><div class="card metric"><div class="label">Требуют внимания</div><div class="value">${counts.attention ?? 0}</div></div><div class="card metric"><div class="label">Баланс</div><div class="value">${formatPoints(state.user.balance - state.user.reserved_balance)}</div></div></div>${tabHTML}${all.length ? `<div class="list">${all.map(task => taskCard(task, !isCustomer && task.my_bid_status ? escapeHTML(bidNames[task.my_bid_status] || '') : '')).join('')}</div>` : empty('Здесь пока пусто', isCustomer ? 'Начните с нового задания или откройте другую вкладку.' : 'Найдите интересную задачу и оставьте отклик.', action)}${pager(all.length, counts[current])}`);
 }
 
-function pager(count) {
-  return `<div class="form-actions" style="margin-top:20px">${state.page > 0 ? `<button class="button secondary" data-action="previous-page">← Назад</button>` : ''}${count === 20 ? `<button class="button secondary" data-action="next-page">Далее →</button>` : ''}</div>`;
+function pager(count, total = null) {
+  return `<div class="form-actions" style="margin-top:20px">${state.page > 0 ? `<button class="button secondary" data-action="previous-page">← Назад</button>` : ''}${(total === null ? count === 20 : (state.page + 1) * 20 < total) ? `<button class="button secondary" data-action="next-page">Далее →</button>` : ''}</div>`;
 }
 
 function timeline(status) {
@@ -132,7 +134,7 @@ async function renderTask(id) {
   const bids = await api(`/tasks/${encodeURIComponent(id)}/bids`);
   const ownBid = bids.find(bid => bid.executor_id === state.user.id);
   const action = [];
-  if (isOwner && task.status === 'draft') action.push(`<button class="button primary full" data-action="publish" data-id="${escapeHTML(id)}">Опубликовать задание</button><button class="button danger full" data-action="cancel" data-id="${escapeHTML(id)}">Отменить черновик</button>`);
+  if (isOwner && task.status === 'draft') action.push(`<a class="button secondary full" href="#/edit/${escapeHTML(id)}">Редактировать черновик</a><button class="button primary full" data-action="publish" data-id="${escapeHTML(id)}">Опубликовать задание</button><button class="button danger full" data-action="cancel" data-id="${escapeHTML(id)}">Отменить черновик</button>`);
   if (isOwner && task.status === 'published') action.push(`<p>Просмотрите отклики ниже и выберите исполнителя. После выбора новые отклики не принимаются.</p><button class="button danger full" data-action="cancel" data-id="${escapeHTML(id)}">Отменить задание</button>`);
   if (isOwner && task.status === 'awaiting_confirmation') action.push(`<div class="notice warn">Подтверждение переведёт исполнителю ${formatPoints(task.reward)} баллов. Ваш баланс после перевода: ${formatPoints(state.user.balance - task.reward)}.</div><button class="button primary full" data-action="confirm" data-id="${escapeHTML(id)}" >Подтвердить и перевести баллы</button>`);
   if (isExecutor && task.status === 'published' && !ownBid) action.push(`<h2>Откликнуться</h2><p>Коротко расскажите, как выполните задачу.</p><form id="bid-form" data-id="${escapeHTML(id)}"><div class="field"><label for="bid-comment">Ваш отклик</label><textarea id="bid-comment" name="comment" maxlength="1000" required placeholder="Опишите подход и сроки…" style="min-height:110px"></textarea></div><div id="form-error" aria-live="polite"></div><button class="button primary full" type="submit">Отправить отклик</button></form>`);
@@ -149,9 +151,21 @@ function renderProfile() {
   shell('profile', 'Профиль', `${pageHead('Профиль', 'Ваше имя видно заказчикам и исполнителям.')}<div class="card form-card"><form id="profile-form"><div class="field"><label for="profile-name">Имя</label><input id="profile-name" name="display_name" required maxlength="80" value="${escapeHTML(state.user.display_name)}"></div><p class="small muted">${escapeHTML(state.user.email)}</p><div id="form-error" aria-live="polite"></div><button class="button primary" type="submit">Сохранить</button></form></div>`);
 }
 
+function taskForm(task = null) {
+  const editing = Boolean(task);
+  const title = editing ? 'Редактировать черновик' : 'Новое задание';
+  shell('my', title, `${pageHead(title, editing ? 'Изменения сохранятся в черновике. После публикации редактирование будет закрыто.' : 'Опишите результат, который ожидаете получить. Задание сначала сохранится как черновик.')}<div class="card form-card"><form id="task-form" ${editing ? `data-id="${escapeHTML(task.id)}"` : ''}><div class="field"><label for="title">Название задачи</label><input id="title" name="title" required minlength="3" maxlength="255" placeholder="Например: оформить презентацию" value="${escapeHTML(task?.title || '')}"><span class="help">Кратко обозначьте конечный результат.</span></div><div class="field"><label for="description">Описание</label><textarea id="description" name="description" required minlength="10" placeholder="Что нужно сделать? Какие материалы и требования важны?">${escapeHTML(task?.description || '')}</textarea><span class="help">Не менее 10 символов. Опишите ожидаемый результат и детали.</span></div><div class="field"><label for="reward">Награда, баллов</label><input id="reward" name="reward" type="number" min="1" step="1" required placeholder="300" value="${editing ? Number(task.reward) : ''}"><span class="help">Доступно ${formatPoints(state.user.balance - state.user.reserved_balance)} баллов. Награда резервируется при выборе исполнителя.</span></div><div id="form-error" aria-live="polite"></div><div class="form-actions"><button class="button primary" type="submit">${editing ? 'Сохранить изменения' : 'Сохранить черновик'}</button><a class="button secondary" href="${editing ? `#/task/${escapeHTML(task.id)}` : '#/my'}">Отмена</a></div></form></div>`);
+}
+
 function renderNew() {
   if (state.user.role !== 'customer') { location.hash = '#/tasks'; return; }
-  shell('my', 'Новое задание', `${pageHead('Новое задание','Опишите результат, который ожидаете получить. Задание сначала сохранится как черновик.')}<div class="card form-card"><form id="task-form"><div class="field"><label for="title">Название задачи</label><input id="title" name="title" required minlength="3" maxlength="255" placeholder="Например: оформить презентацию"><span class="help">Кратко обозначьте конечный результат.</span></div><div class="field"><label for="description">Описание</label><textarea id="description" name="description" required minlength="10" placeholder="Что нужно сделать? Какие материалы и требования важны?"></textarea><span class="help">Не менее 10 символов. Опишите ожидаемый результат и детали.</span></div><div class="field"><label for="reward">Награда, баллов</label><input id="reward" name="reward" type="number" min="1" step="1" required placeholder="300"><span class="help">Доступно ${formatPoints(state.user.balance - state.user.reserved_balance)} баллов. Награда резервируется при выборе исполнителя и спишется после подтверждения работы.</span></div><div id="form-error" aria-live="polite"></div><div class="form-actions"><button class="button primary" type="submit">Сохранить черновик</button><a class="button secondary" href="#/my">Отмена</a></div></form></div>`);
+  taskForm();
+}
+
+async function renderEdit(id) {
+  const task = await api(`/tasks/${encodeURIComponent(id)}`);
+  if (task.customer_id !== state.user.id || task.status !== 'draft') { location.hash = `#/task/${encodeURIComponent(id)}`; return; }
+  taskForm(task);
 }
 
 async function renderPoints() {
@@ -171,13 +185,14 @@ async function renderAdmin() {
 async function render() {
   const route = location.hash.replace(/^#\/?/, '') || (state.token ? 'tasks' : 'login');
   state.route = route;
-  document.title = `${route.startsWith('task/') ? 'Задание' : route === 'my' ? 'Моя работа' : route === 'points' ? 'Баллы' : route === 'new' ? 'Новое задание' : 'SSUbench'} — SSUbench`;
+  document.title = `${route.startsWith('task/') ? 'Задание' : route.startsWith('edit/') ? 'Редактировать черновик' : route === 'my' ? 'Моя работа' : route === 'points' ? 'Баллы' : route === 'new' ? 'Новое задание' : 'SSUbench'} — SSUbench`;
   if (!state.token) { authPage(route === 'register' ? 'register' : 'login'); return; }
   if (!state.user && !(await loadProfile())) { authPage('login'); return; }
   try {
     if (route === 'tasks' || route === 'login' || route === 'register') await renderTasks();
     else if (route === 'my') await renderMy();
     else if (route === 'new') renderNew();
+    else if (route.startsWith('edit/')) await renderEdit(route.slice(5));
     else if (route === 'points') await renderPoints();
     else if (route === 'profile') renderProfile();
     else if (route === 'admin') await renderAdmin();
@@ -201,8 +216,14 @@ document.addEventListener('submit', async event => {
       state.token = data.token; localStorage.setItem('ssubench_token', state.token);
       await loadProfile(); location.hash = '#/tasks'; render(); toast(register ? 'Аккаунт создан' : 'Вы вошли в аккаунт');
     } else if (form.id === 'task-form') {
-      const task = await api('/tasks', { method: 'POST', body: JSON.stringify({ title: values.title.trim(), description: values.description.trim(), reward: Number(values.reward) }) });
-      location.hash = `#/task/${task.id}`; toast('Черновик сохранён');
+      const payload = { title: values.title.trim(), description: values.description.trim(), reward: Number(values.reward) };
+      if (form.dataset.id) {
+        await api(`/tasks/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        location.hash = `#/task/${form.dataset.id}`; toast('Черновик обновлён');
+      } else {
+        const task = await api('/tasks', { method: 'POST', body: JSON.stringify(payload) });
+        location.hash = `#/task/${task.id}`; toast('Черновик сохранён');
+      }
     } else if (form.id === 'submission-form') {
       await api(`/tasks/${form.dataset.id}/complete`, { method: 'PATCH', body: JSON.stringify({ note: values.note.trim(), url: values.url.trim() }) });
       await renderTask(form.dataset.id); toast('Работа передана заказчику');

@@ -2,6 +2,21 @@
 
 SSUbench uses numeric version tags during development. Versions below `1.0.0` may change the API. Prerelease labels can be introduced when a release candidate is ready for broader testing.
 
+## [0.0.3] - 2026-12-19
+
+Demo and workflow polish.
+
+### Added
+
+- Server-side filters and exact counts for My Work.
+- Draft editing with ownership, status, and field validation.
+- Reproducible local demo with three accounts and tasks in multiple states.
+- Interface screenshots and instructions for walking through the demo.
+
+### Changed
+
+- Improved form errors and list pagination behavior.
+
 ## [0.0.2] - 2026-12-18
 
 Local browser workflow for customers and executors.
@@ -46,3 +61,5 @@ First tagged development snapshot. No browser interface or hosted demo is includ
 [0.0.1]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.1
 
 [0.0.2]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.2
+
+[0.0.3]: https://github.com/WaltzForLovers/_SSUbench/tree/v0.0.3

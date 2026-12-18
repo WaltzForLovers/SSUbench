@@ -65,13 +65,52 @@ func (r *taskRepo) List(ctx context.Context, viewerID uuid.UUID, status string, 
 	return tasks, nil
 }
 
-func (r *taskRepo) ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
-	query := `SELECT t.*, c.display_name AS customer_name, COALESCE(e.display_name, '') AS executor_name, (SELECT b.status FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1) AS my_bid_status FROM tasks t JOIN users c ON c.id = t.customer_id LEFT JOIN users e ON e.id = t.executor_id WHERE t.customer_id = $1 OR t.executor_id = $1 OR EXISTS (SELECT 1 FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1) ORDER BY t.created_at DESC LIMIT $2 OFFSET $3`
+func (r *taskRepo) ListByUser(ctx context.Context, viewerID uuid.UUID, view string, limit, offset int) ([]*domain.Task, error) {
+	query := `SELECT t.*, c.display_name AS customer_name, COALESCE(e.display_name, '') AS executor_name,
+		(SELECT b.status FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1) AS my_bid_status
+		FROM tasks t JOIN users c ON c.id = t.customer_id LEFT JOIN users e ON e.id = t.executor_id
+		WHERE (t.customer_id = $1 OR t.executor_id = $1 OR EXISTS (SELECT 1 FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1))
+		AND ($2 = 'all'
+			OR ($2 = 'attention' AND t.customer_id = $1 AND t.status IN ('published', 'awaiting_confirmation'))
+			OR ($2 = 'done' AND t.customer_id = $1 AND t.status IN ('paid', 'cancelled'))
+			OR ($2 = 'pending' AND t.status = 'published' AND EXISTS (SELECT 1 FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1 AND b.status = 'pending'))
+			OR ($2 = 'published' AND t.customer_id = $1 AND t.status = 'published')
+			OR ($2 = 'in_progress' AND t.status = 'in_progress' AND (t.customer_id = $1 OR t.executor_id = $1))
+			OR ($2 = 'awaiting_confirmation' AND t.status = 'awaiting_confirmation' AND (t.customer_id = $1 OR t.executor_id = $1))
+			OR ($2 = 'paid' AND t.status = 'paid' AND (t.customer_id = $1 OR t.executor_id = $1)))
+		ORDER BY t.created_at DESC, t.id DESC LIMIT $3 OFFSET $4`
 	var tasks []*domain.Task
-	if err := pgxscan.Select(ctx, r.db, &tasks, query, viewerID, limit, offset); err != nil {
+	if err := pgxscan.Select(ctx, r.db, &tasks, query, viewerID, view, limit, offset); err != nil {
 		return nil, fmt.Errorf("taskRepo.ListByUser: %w", err)
 	}
 	return tasks, nil
+}
+
+func (r *taskRepo) CountByUser(ctx context.Context, viewerID uuid.UUID) (map[string]int64, error) {
+	query := `SELECT
+		COUNT(*) AS total,
+		COUNT(*) FILTER (WHERE t.customer_id = $1 AND t.status IN ('published', 'awaiting_confirmation') OR t.executor_id = $1 AND t.status = 'in_progress') AS attention,
+		COUNT(*) FILTER (WHERE t.customer_id = $1 AND t.status = 'published') AS published,
+		COUNT(*) FILTER (WHERE t.status = 'in_progress' AND (t.customer_id = $1 OR t.executor_id = $1)) AS in_progress,
+		COUNT(*) FILTER (WHERE t.status = 'awaiting_confirmation' AND (t.customer_id = $1 OR t.executor_id = $1)) AS awaiting_confirmation,
+		COUNT(*) FILTER (WHERE t.status = 'paid' AND (t.customer_id = $1 OR t.executor_id = $1)) AS paid,
+		COUNT(*) FILTER (WHERE t.customer_id = $1 AND t.status IN ('paid', 'cancelled')) AS done,
+		COUNT(*) FILTER (WHERE t.status = 'published' AND EXISTS (SELECT 1 FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1 AND b.status = 'pending')) AS pending
+		FROM tasks t WHERE t.customer_id = $1 OR t.executor_id = $1 OR EXISTS (SELECT 1 FROM bids b WHERE b.task_id = t.id AND b.executor_id = $1)`
+	var total, attention, published, inProgress, awaiting, paid, done, pending int64
+	if err := r.db.QueryRow(ctx, query, viewerID).Scan(&total, &attention, &published, &inProgress, &awaiting, &paid, &done, &pending); err != nil {
+		return nil, fmt.Errorf("taskRepo.CountByUser: %w", err)
+	}
+	return map[string]int64{"all": total, "attention": attention, "published": published, "in_progress": inProgress, "awaiting_confirmation": awaiting, "paid": paid, "done": done, "pending": pending}, nil
+}
+
+func (r *taskRepo) UpdateDraft(ctx context.Context, taskID, customerID uuid.UUID, title, description string, reward int64) (bool, error) {
+	result, err := r.db.Exec(ctx, `UPDATE tasks SET title = $1, description = $2, reward = $3, updated_at = NOW()
+		WHERE id = $4 AND customer_id = $5 AND status = 'draft'`, title, description, reward, taskID, customerID)
+	if err != nil {
+		return false, fmt.Errorf("taskRepo.UpdateDraft: %w", err)
+	}
+	return result.RowsAffected() == 1, nil
 }
 
 func (r *taskRepo) UpdateStatus(ctx context.Context, id uuid.UUID, status domain.TaskStatus) error {

@@ -1,6 +1,6 @@
 # SSUbench interface specification
 
-Status: implemented local browser workflow, 2026-12-18. The application includes authentication, task browsing and creation, bids, assignment, work submission, payment history, profile names, balance reservations, and responsive navigation. The sections below document the visual design and future refinements.
+Status: implemented local browser workflow, 2026-12-19. The application includes authentication, task browsing and creation, bids, assignment, work submission, payment history, profile names, balance reservations, draft editing, work filters and counts, and responsive navigation. The sections below document the visual design and future refinements.
 
 ## Product idea
 
@@ -155,13 +155,13 @@ After every mutation, update both the task and balance from the server. If anoth
 
 | Area | Implemented behavior | Next improvement |
 | --- | --- | --- |
-| My work | Tasks owned by, assigned to, or bid on by the user; 20 records per page | Server-side status filtering and total counts |
+| My work | Server-side filters, exact counts, and 20 records per page | Saved filters in the URL |
 | Browse | Server-side `published` filter and 20 records per page | Search and sort |
 | Bid comparison | Executor display name and comment | Richer profile summary |
 | Work review | Required result note and optional result URL; visible to task participants | Attachments and revision requests |
 | Reward certainty | Atomic reservation on bid acceptance; available and reserved balances | Reservation expiry or cancellation policy |
-| Draft editing | Create, publish, and cancel | Add an update endpoint before exposing editing |
+| Draft editing | Create, update, publish, and cancel | Autosave if user testing shows a need |
 
-## Next validation
+## Validation and next checks
 
-Test the customer and executor journey on desktop and mobile after each substantial interface change. Verify empty states, invalid forms, permission errors, and insufficient available points. Capture README screenshots from an actual local demo account when stable sample data is available.
+The customer and executor screens were checked with the local demo on desktop and mobile. HTTP integration tests cover the complete task flow, invalid draft fields, ownership, filtering beyond the first page, and concurrent point reservations. The README contains screenshots from the seeded demo. Future interface changes should recheck keyboard access, empty states, and form errors on both screen sizes.

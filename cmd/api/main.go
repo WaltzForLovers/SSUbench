@@ -16,7 +16,7 @@ import (
 	"github.com/FelixWinchester/ssubench/internal/service"
 )
 
-const version = "0.0.2"
+const version = "0.0.3"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {

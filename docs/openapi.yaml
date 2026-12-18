@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: SsuBench API
   description: REST API platform where customers post tasks, executors respond to them, and completed work is paid with virtual points.
-  version: 0.0.2
+  version: 0.0.3
 
 servers:
   - url: http://localhost:8080
@@ -584,7 +584,14 @@ paths:
       summary: List tasks owned by, assigned to, or bid on by the current user
       security:
         - BearerAuth: []
+      description: Filtered results are paginated on the server. Use the summary endpoint for exact counts.
       parameters:
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum: [all, attention, published, in_progress, done, pending, awaiting_confirmation, paid]
+            default: all
         - in: query
           name: limit
           schema:
@@ -610,6 +617,25 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Task'
+
+  /tasks/mine/summary:
+    get:
+      tags: [Tasks]
+      summary: Exact counts for the current user's work tabs
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Counts by view
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    additionalProperties:
+                      type: integer
 
   /tasks/{id}:
     get:
@@ -647,6 +673,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+    patch:
+      tags: [Tasks]
+      summary: Update an owned draft
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '200':
+          description: Draft updated
+        '400':
+          description: Invalid fields
+        '403':
+          description: Not the owner
+        '404':
+          description: Task not found
+        '409':
+          description: Task is no longer a draft
 
   /tasks/{id}/publish:
     patch:

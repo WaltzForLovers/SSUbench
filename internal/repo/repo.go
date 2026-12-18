@@ -21,7 +21,9 @@ type TaskRepo interface {
 	Create(ctx context.Context, task *domain.Task) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
 	List(ctx context.Context, viewerID uuid.UUID, status string, limit, offset int) ([]*domain.Task, error)
-	ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
+	ListByUser(ctx context.Context, viewerID uuid.UUID, view string, limit, offset int) ([]*domain.Task, error)
+	CountByUser(ctx context.Context, viewerID uuid.UUID) (map[string]int64, error)
+	UpdateDraft(ctx context.Context, taskID, customerID uuid.UUID, title, description string, reward int64) (bool, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status domain.TaskStatus) error
 	SubmitWork(ctx context.Context, id uuid.UUID, note, url string) error
 	AssignExecutor(ctx context.Context, taskID, executorID uuid.UUID) error

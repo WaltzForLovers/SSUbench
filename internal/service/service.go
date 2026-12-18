@@ -25,7 +25,9 @@ type TaskService interface {
 	Create(ctx context.Context, input CreateTaskInput) (*domain.Task, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Task, error)
 	List(ctx context.Context, viewerID uuid.UUID, status string, limit, offset int) ([]*domain.Task, error)
-	ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error)
+	ListByUser(ctx context.Context, viewerID uuid.UUID, view string, limit, offset int) ([]*domain.Task, error)
+	CountByUser(ctx context.Context, viewerID uuid.UUID) (map[string]int64, error)
+	UpdateDraft(ctx context.Context, customerID, taskID uuid.UUID, input UpdateTaskInput) error
 	Publish(ctx context.Context, customerID, taskID uuid.UUID) error
 	Cancel(ctx context.Context, customerID, taskID uuid.UUID) error
 	MarkCompleted(ctx context.Context, executorID, taskID uuid.UUID, input SubmitWorkInput) error
@@ -62,6 +64,12 @@ type CreateTaskInput struct {
 	Title       string    `json:"title"       validate:"required,min=3,max=255"`
 	Description string    `json:"description" validate:"required,min=10"`
 	Reward      int64     `json:"reward"      validate:"required,min=1"`
+}
+
+type UpdateTaskInput struct {
+	Title       string `json:"title" validate:"required,min=3,max=255"`
+	Description string `json:"description" validate:"required,min=10"`
+	Reward      int64  `json:"reward" validate:"required,min=1"`
 }
 
 type CreateBidInput struct {

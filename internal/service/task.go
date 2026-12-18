@@ -66,12 +66,37 @@ func (s *taskService) List(ctx context.Context, viewerID uuid.UUID, status strin
 	return tasks, nil
 }
 
-func (s *taskService) ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
-	tasks, err := s.taskRepo.ListByUser(ctx, viewerID, limit, offset)
+func (s *taskService) ListByUser(ctx context.Context, viewerID uuid.UUID, view string, limit, offset int) ([]*domain.Task, error) {
+	tasks, err := s.taskRepo.ListByUser(ctx, viewerID, view, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("taskService.ListByUser: %w", err)
 	}
 	return tasks, nil
+}
+
+func (s *taskService) CountByUser(ctx context.Context, viewerID uuid.UUID) (map[string]int64, error) {
+	return s.taskRepo.CountByUser(ctx, viewerID)
+}
+
+func (s *taskService) UpdateDraft(ctx context.Context, customerID, taskID uuid.UUID, input UpdateTaskInput) error {
+	task, err := s.taskRepo.GetByID(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("taskService.UpdateDraft: %w", err)
+	}
+	if task.CustomerID != customerID {
+		return domain.ErrForbidden
+	}
+	if task.Status != domain.TaskStatusDraft {
+		return domain.ErrTaskInvalidStatus
+	}
+	updated, err := s.taskRepo.UpdateDraft(ctx, taskID, customerID, input.Title, input.Description, input.Reward)
+	if err != nil {
+		return fmt.Errorf("taskService.UpdateDraft: %w", err)
+	}
+	if !updated {
+		return domain.ErrTaskInvalidStatus
+	}
+	return nil
 }
 
 func (s *taskService) Publish(ctx context.Context, customerID, taskID uuid.UUID) error {

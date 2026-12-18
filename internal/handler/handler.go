@@ -81,10 +81,12 @@ func (h *Handler) InitRoutes() http.Handler {
 		// Tasks
 		r.Get("/tasks", h.listTasks)
 		r.Get("/tasks/mine", h.listMyTasks)
+		r.Get("/tasks/mine/summary", h.myTasksSummary)
 		r.Get("/tasks/{id}", h.getTask)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireRole(domain.RoleCustomer))
 			r.Post("/tasks", h.createTask)
+			r.Patch("/tasks/{id}", h.updateTask)
 			r.Patch("/tasks/{id}/publish", h.publishTask)
 			r.Patch("/tasks/{id}/cancel", h.cancelTask)
 			r.Patch("/tasks/{id}/confirm", h.confirmTask)

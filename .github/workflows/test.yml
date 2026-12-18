@@ -41,3 +41,5 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - name: Verify browser script syntax
         run: node --check web/static/app.js
+      - name: Verify demo script syntax
+        run: bash -n scripts/demo.sh

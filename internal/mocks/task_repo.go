@@ -33,12 +33,25 @@ func (m *TaskRepo) List(ctx context.Context, viewerID uuid.UUID, status string, 
 	return args.Get(0).([]*domain.Task), args.Error(1)
 }
 
-func (m *TaskRepo) ListByUser(ctx context.Context, viewerID uuid.UUID, limit, offset int) ([]*domain.Task, error) {
-	args := m.Called(ctx, viewerID, limit, offset)
+func (m *TaskRepo) ListByUser(ctx context.Context, viewerID uuid.UUID, view string, limit, offset int) ([]*domain.Task, error) {
+	args := m.Called(ctx, viewerID, view, limit, offset)
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
 	return args.Get(0).([]*domain.Task), args.Error(1)
+}
+
+func (m *TaskRepo) CountByUser(ctx context.Context, viewerID uuid.UUID) (map[string]int64, error) {
+	args := m.Called(ctx, viewerID)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(map[string]int64), args.Error(1)
+}
+
+func (m *TaskRepo) UpdateDraft(ctx context.Context, taskID, customerID uuid.UUID, title, description string, reward int64) (bool, error) {
+	args := m.Called(ctx, taskID, customerID, title, description, reward)
+	return args.Bool(0), args.Error(1)
 }
 
 func (m *TaskRepo) UpdateStatus(ctx context.Context, id uuid.UUID, status domain.TaskStatus) error {

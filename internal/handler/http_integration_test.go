@@ -142,6 +142,36 @@ func TestHTTP_FullTaskAndPaymentFlow(t *testing.T) {
 	require.Equal(t, 1, count)
 }
 
+func TestHTTP_MyWorkFiltersAndDraftEditing(t *testing.T) {
+	a := newTestApp(t)
+	_, ownerToken := a.register(t, domain.RoleCustomer)
+	_, anotherToken := a.register(t, domain.RoleCustomer)
+	for i := 0; i < 21; i++ {
+		a.request(t, "POST", "/tasks", ownerToken, map[string]any{"title": fmt.Sprintf("Other task %d", i), "description": "A complete description", "reward": 100}, 201)
+	}
+	created := a.request(t, "POST", "/tasks", ownerToken, map[string]any{"title": "Original title", "description": "Original description", "reward": 200}, 201)["data"].(map[string]any)
+	id := created["id"].(string)
+	updated := map[string]any{"title": "Edited draft", "description": "Updated task description", "reward": 250}
+	a.request(t, "PATCH", "/tasks/"+id, anotherToken, updated, 403)
+	a.request(t, "PATCH", "/tasks/"+id, ownerToken, map[string]any{"title": "x", "description": "short", "reward": 0}, 400)
+	a.request(t, "PATCH", "/tasks/"+id, ownerToken, updated, 200)
+	task := a.request(t, "GET", "/tasks/"+id, ownerToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, "Edited draft", task["title"])
+	require.Equal(t, float64(250), task["reward"])
+	a.request(t, "PATCH", "/tasks/"+id+"/publish", ownerToken, nil, 200)
+	a.request(t, "PATCH", "/tasks/"+id, ownerToken, updated, 409)
+
+	summary := a.request(t, "GET", "/tasks/mine/summary", ownerToken, nil, 200)["data"].(map[string]any)
+	require.Equal(t, float64(22), summary["all"])
+	require.Equal(t, float64(1), summary["published"])
+	filtered := a.request(t, "GET", "/tasks/mine?view=published&limit=20", ownerToken, nil, 200)["data"].([]any)
+	require.Len(t, filtered, 1)
+	require.Equal(t, id, filtered[0].(map[string]any)["id"])
+	secondPage := a.request(t, "GET", "/tasks/mine?view=all&limit=20&offset=20", ownerToken, nil, 200)["data"].([]any)
+	require.Len(t, secondPage, 2)
+	a.request(t, "GET", "/tasks/mine?view=invalid", ownerToken, nil, 400)
+}
+
 func TestHTTP_BlockedUserAndRoleAccess(t *testing.T) {
 	a := newTestApp(t)
 	customerID, customerToken := a.register(t, domain.RoleCustomer)
